@@ -1,0 +1,304 @@
+# Wine Inventory — Backend Task List
+
+Backend and JSON API only; UI comes later. See `DESIGN.md` for the full design.
+
+Each task is small, builds only on earlier tasks, and ends in a working,
+tested state. Check boxes as you go. Tasks within a phase can mostly be done in
+any order once the phase's first task is complete.
+
+## Conventions (apply to every task)
+
+- **Stack:** Python 3.12, Flask 3, SQLAlchemy 2.0 (typed `Mapped[]` models),
+  Alembic via Flask-Migrate, Pydantic v2 for request/response validation,
+  pytest. Lint/format with `ruff`.
+- **Layout:**
+  ```
+  wine/
+    __init__.py        # create_app()
+    config.py
+    db.py              # engine/session, SQLite pragmas
+    models/            # one module per table group
+    services/          # business logic (no Flask imports) — reused by UI later
+    api/               # Flask blueprints, thin: validate → call service → serialize
+    schemas/           # Pydantic models
+    backup.py, integrity.py, alerts.py   # CLI modules (python -m wine.<x>)
+  migrations/
+  tests/
+  ```
+- **API shape:** all routes under `/api/v1`. JSON in/out. Errors always
+  `{"error": {"code": "...", "message": "...", "details": {...}}}` with a
+  proper status (400 validation, 401 auth, 404 missing, 409 conflict).
+  List endpoints take `limit` (default 50, max 200) and `offset`, and return
+  `{"items": [...], "total": N}`.
+- **Tests:** every task adds tests; `pytest` must pass before checking it off.
+  Tests use a temp-dir SQLite DB and the Flask test client.
+- **Config:** everything from environment variables (`.env` in dev via
+  `python-dotenv`); paths default under `DATA_DIR` (`/data` in the container,
+  `./data` in dev).
+
+---
+
+## Phase 0 — Foundation
+
+### [x] 0.1 Project skeleton
+- Replace the PyCharm sample `main.py`. Add `pyproject.toml` (deps + ruff + pytest
+  config), `.gitignore` (`.venv`, `data/`, `.env`, `__pycache__`), `.env.example`.
+- `wine.create_app(config_overrides=None)` app factory; `wine/config.py` reading
+  env vars (`SECRET_KEY`, `DATA_DIR`, `APP_PASSWORD_HASH`, SMTP settings).
+- `GET /api/v1/health` → `{"status": "ok"}`.
+- JSON error handlers for 400/404/405/500 in the standard error shape.
+- `git init` and first commit.
+- **Done when:** `flask --app wine run` serves health; `pytest` passes a health
+  test and a 404-shape test; `ruff check` is clean.
+
+### [ ] 0.2 Database setup
+- `wine/db.py`: SQLAlchemy engine on `DATA_DIR/wine.db`; on every connection set
+  `PRAGMA journal_mode=WAL`, `synchronous=NORMAL`, `foreign_keys=ON`.
+- Session-per-request (scoped session torn down on app context teardown).
+- Flask-Migrate initialized (`render_as_batch=True` — required for SQLite
+  `ALTER TABLE`).
+- **Done when:** `flask db upgrade` creates an empty DB; a test asserts the three
+  pragmas are active.
+
+---
+
+## Phase 1 — Data model
+
+### [ ] 1.1 Reference tables: `varietals`, `storage_units`
+- Models per `DESIGN.md`; `name` unique (case-insensitive) and non-empty.
+- Migration + seed command `flask seed-varietals` (idempotent; ~40 common
+  grapes — the exact list is an open question, start with a reasonable one).
+- **Done when:** migration applies; running seed twice doesn't duplicate rows.
+
+### [ ] 1.2 `wines` + `wine_varietals`
+- `wines` model per design; `wine_type` as a constrained enum; `vintage`
+  nullable (NV); `volume_ml` default 750.
+- `wine_varietals` join with optional `percentage`; FK cascades on wine delete.
+- Model-level validation: `drink_from_year <= drink_to_year`, `abv` 0–100,
+  vintage between 1800 and next year.
+- **Done when:** migration applies; tests create a wine with a two-grape blend.
+
+### [ ] 1.3 `bottle_lots` + `tasting_events`
+- Models per design. `quantity >= 0` (CHECK constraint). `purchase_price`
+  stored as integer cents (avoid float money). `rating` stored as an integer
+  of half-stars (0–10) or a validated 0.0–5.0 in 0.5 steps — pick one, document it.
+- Deleting a wine with lots/tastings: restrict (409), not cascade.
+- **Done when:** migration applies; constraint tests pass (negative quantity rejected).
+
+---
+
+## Phase 2 — Auth
+
+### [ ] 2.1 Password login + session
+- `flask set-password` CLI: prompts, prints a hash (werkzeug `scrypt`) to put
+  in `APP_PASSWORD_HASH`. (Password lives in config, not the DB, per design.)
+- `POST /api/v1/auth/login {password}` → sets session cookie;
+  `POST /api/v1/auth/logout`; `GET /api/v1/auth/me` → `{"authenticated": bool}`.
+- Cookie: `Secure` (configurable off for local dev), `HttpOnly`, `SameSite=Lax`,
+  30-day permanent session.
+- `@login_required` applied to every blueprint except health and auth.
+- **Done when:** tests show 401 without login, 200 after, 401 after logout.
+
+### [ ] 2.2 Rate limiting + CSRF
+- Flask-Limiter on login: e.g. 5/minute and 20/hour per IP (memory storage is
+  fine — single process per worker is acceptable here).
+- CSRF for the JSON API: reject state-changing requests (`POST/PUT/PATCH/DELETE`)
+  unless `Content-Type: application/json` or a custom `X-Requested-With`
+  header is present (multipart uploads must send the header). Combined with
+  `SameSite=Lax`, this blocks cross-site form posts.
+- **Done when:** tests show the 6th rapid login gets 429, and a form-encoded
+  POST without the header gets 403.
+
+---
+
+## Phase 3 — Core CRUD API
+
+### [ ] 3.1 Varietals & storage units
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/v1/varietals` | `?q=` name filter |
+| POST | `/api/v1/varietals` | 409 on duplicate name |
+| PATCH/DELETE | `/api/v1/varietals/<id>` | delete → 409 if used by a wine |
+| GET/POST | `/api/v1/storage-units` | |
+| PATCH/DELETE | `/api/v1/storage-units/<id>` | delete → 409 if lots reference it |
+- **Done when:** full CRUD tests incl. duplicate and in-use conflicts.
+
+### [ ] 3.2 Wines
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/v1/wines` | body may include `varietals: [{varietal_id, percentage?}]` |
+| GET | `/api/v1/wines/<id>` | includes varietals, lots, tastings, computed drink-window status, bottles on hand |
+| PATCH | `/api/v1/wines/<id>` | sending `varietals` replaces the whole blend |
+| DELETE | `/api/v1/wines/<id>` | 409 if lots/tastings exist |
+- Blend validation: percentages optional, but if given must sum ≤ 100; no
+  duplicate varietal in one wine.
+- **Done when:** tests cover create/read/update/delete and each validation rule.
+
+### [ ] 3.3 Bottle lots
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/v1/wines/<id>/lots` | quantity ≥ 1, price in cents, storage unit + rack |
+| PATCH | `/api/v1/lots/<id>` | move location, correct quantity/price |
+| DELETE | `/api/v1/lots/<id>` | 409 if tastings reference it |
+- **Done when:** tests cover CRUD and moving a lot between storage units.
+
+### [ ] 3.4 Tastings (decrements inventory)
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/v1/wines/<id>/tastings` | optional `bottle_lot_id`; if given, decrement that lot by 1 in the same transaction |
+| PATCH | `/api/v1/tastings/<id>` | rating/notes/date only |
+| DELETE | `/api/v1/tastings/<id>` | restores the lot's quantity by 1 if one was decremented |
+- Decrementing a lot already at 0 → 409. Lot must belong to the same wine → 400.
+- If `bottle_lot_id` is omitted and the wine has exactly one lot with stock,
+  use it; if several, require the client to choose (400 listing lot ids).
+- **Done when:** tests prove quantity changes are atomic (a failing insert
+  leaves quantity unchanged) and delete restores stock.
+
+---
+
+## Phase 4 — Queries & derived values
+
+### [ ] 4.1 Inventory list / search
+- `GET /api/v1/wines` with filters: `q` (producer/name/region text),
+  `type`, `country`, `region`, `varietal_id`, `storage_unit_id`,
+  `vintage_min`/`vintage_max`, `in_stock` (default true), `drink_status`
+  (`not_ready|ready|drink_soon|past`).
+- Sort: `producer` (default), `vintage`, `added`, `drink_to`, `value`.
+- Each item includes bottles on hand and storage locations summary.
+- **Done when:** tests cover each filter and combinations; query count per
+  request is bounded (no N+1 — use `selectinload`).
+
+### [ ] 4.2 Drink-window logic (service, no endpoint)
+- One pure function `drink_status(wine, today) -> status` used everywhere.
+  Rules: no window → `unknown`; before `drink_from` → `not_ready`; within
+  window and `drink_to` within 1 year (configurable) → `drink_soon`; past
+  `drink_to` → `past`; else `ready`.
+- **Done when:** table-driven unit tests cover every branch and NV wines.
+
+### [ ] 4.3 Dashboard
+- `GET /api/v1/dashboard` → total bottles, cellar value (Σ qty × price, cents),
+  counts by type and storage unit, drink-soon and past-window lists,
+  10 most recently added lots, 10 most recent tastings.
+- **Done when:** tests verify the totals against a known fixture.
+
+---
+
+## Phase 5 — Photos & data-entry helpers
+
+### [ ] 5.1 Photo upload & serving
+- `POST /api/v1/wines/<id>/label-photo` and
+  `POST /api/v1/tastings/<id>/photo` (multipart, `X-Requested-With` header).
+- Validate with Pillow (JPEG/PNG/HEIC→JPEG if feasible, max 15 MB input),
+  strip EXIF, re-encode to JPEG ≤ 1600px long edge (server-side backstop for
+  the client-side resize). Save as `uploads/<uuid>.jpg`; store the relative path.
+- `GET /api/v1/photos/<filename>` (login required, path-traversal safe).
+- Replacing/deleting a photo deletes the old file.
+- **Done when:** tests upload a fixture image, fetch it, and reject a
+  non-image and a `../` path.
+
+### [ ] 5.2 Label OCR
+- `POST /api/v1/ocr/label` (multipart image) → `{"text": "...", "vintage_guess": 2018|null}`.
+- `pytesseract` with light preprocessing (grayscale, autocontrast); vintage
+  regex: 4-digit years 1900–next year, prefer the one nearest a "vintage"
+  keyword, else the most plausible.
+- Skip OCR tests automatically if the `tesseract` binary isn't installed.
+- **Done when:** vintage-guess unit tests pass; OCR test passes on a fixture label.
+
+### [ ] 5.3 Barcode lookup
+- `GET /api/v1/barcode/<upc>` → `{"found": bool, "producer"?, "name"?, "raw": {...}}`.
+- Validate UPC/EAN check digit before calling out. Provider behind a small
+  interface (start with UPCitemdb's free trial endpoint); 5 s timeout; cache
+  results (hits and misses) in a `barcode_cache` table to save the free quota.
+- If a wine in the DB already has this barcode, return it first (`existing_wine_id`).
+- **Done when:** tests use a mocked provider; check-digit tests pass.
+
+---
+
+## Phase 6 — Backup & integrity (see DESIGN.md "Backup & Integrity")
+
+### [ ] 6.1 Backup command
+- `python -m wine.backup`: skip-if-unchanged, online backup API copy,
+  `integrity_check` on the copy, SHA-256, append to `manifest.json`
+  (write via temp file + atomic rename), hash new/changed photos, prune
+  48 hourly / 30 daily / 12 monthly.
+- **Done when:** tests cover skip-if-unchanged, retention pruning with fake
+  timestamps, and that a corrupted copy is rejected (simulate by patching the check).
+
+### [ ] 6.2 Startup verification + auto-restore
+- `python -m wine.integrity startup`: `quick_check`; on failure move
+  `wine.db{,-wal,-shm}` aside, restore newest backup that matches its
+  manifest hash and passes `integrity_check`, log to `logs/integrity.log`,
+  queue an alert email. Exit non-zero if nothing restorable.
+- **Done when:** a test writes garbage bytes into a copy of the DB and the
+  command restores the latest good backup; a second test with all backups bad
+  exits non-zero.
+
+### [ ] 6.3 Weekly verification
+- `python -m wine.integrity verify`: re-hash all backups and photos against the
+  manifest, `integrity_check` the newest backup, return a report object.
+- **Done when:** a test flips a byte in a backup and the report flags it.
+
+### [ ] 6.4 Download backup endpoint
+- `GET /api/v1/backup/download` → streams a zip of a fresh, integrity-checked
+  DB copy + `uploads/` + `manifest.json`.
+- **Done when:** test unzips the response and opens the DB.
+
+---
+
+## Phase 7 — Alerts & settings
+
+### [ ] 7.1 Settings
+- `settings` key/value table (alert email, drink-soon horizon in years, alert
+  enabled flag). SMTP credentials stay in env, not the DB.
+- `GET /api/v1/settings`, `PATCH /api/v1/settings`.
+- `POST /api/v1/settings/test-email` sends a test message.
+- **Done when:** tests cover read/update and validation (email format).
+
+### [ ] 7.2 Email sender + weekly digest
+- `wine/mail.py`: `smtplib` + STARTTLS on 587; one function used by alerts and
+  integrity notifications. Tests use a fake SMTP server (`aiosmtpd` or a mock).
+- `python -m wine.alerts weekly`: drink-soon / past-window digest, plus the
+  result of `integrity verify` and any pending integrity alerts. No email if
+  nothing to report (configurable).
+- **Done when:** tests assert the digest content for a fixture cellar.
+
+---
+
+## Phase 8 — Packaging & deployment
+
+### [ ] 8.1 Container image
+- `Dockerfile`: `python:3.12-slim`, `apt install tesseract-ocr`, non-root
+  user, `/data` volume. Entrypoint: `flask db upgrade` →
+  `python -m wine.integrity startup` → `gunicorn -w 2 'wine:create_app()'`.
+- `HEALTHCHECK` on `/api/v1/health`.
+- **Done when:** `docker build` + `docker run -v ./data:/data` serves health
+  locally and survives a restart with data intact.
+
+### [ ] 8.2 Compose project with Tailscale sidecar
+- `compose.yaml`: `tailscale` service (`TS_AUTHKEY`, `TS_HOSTNAME=wine`,
+  `TS_USERSPACE=true`, `TS_SERVE_CONFIG` → HTTPS 443 → app :8000, state bind
+  mount) and `app` with `network_mode: service:tailscale`. `env_file` points
+  to the config folder.
+- **Done when:** on a dev machine, `https://wine.<tailnet>.ts.net/api/v1/health`
+  responds from another tailnet device.
+
+### [ ] 8.3 Deploy to the DS225+
+- Checklist (write up in `DEPLOY.md` as you go):
+  - [ ] Create `WineInventory` shared folder **with data checksum enabled**;
+    subfolders `data/`, `config/`, `tailscale/`.
+  - [ ] Install Container Manager; import the project; set `.env`.
+  - [ ] Task Scheduler (root): hourly `docker exec <app> python -m wine.backup`;
+    weekly `docker exec <app> python -m wine.alerts weekly`.
+  - [ ] Snapshot Replication daily on the share; monthly Data Scrubbing.
+  - [ ] Hyper Backup to the off-site destination.
+  - [ ] Tailscale ACLs: household users → `wine:443` only.
+  - [ ] Optional: registrar forward `wine.<domain>` → ts.net URL.
+  - [ ] Restore drill: stop the app, corrupt `wine.db`, start, confirm
+    auto-restore and alert email.
+- **Done when:** the restore drill passes on the NAS.
+
+---
+
+## Later (UI phase — not now)
+- Server-rendered Jinja pages per `DESIGN.md` "Pages", calling the `services/`
+  layer directly (or the API from JS for scanner/upload flows).

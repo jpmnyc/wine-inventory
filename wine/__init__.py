@@ -1,0 +1,28 @@
+import secrets
+from typing import Any
+
+from flask import Flask
+
+from wine.config import load_config
+from wine.errors import register_error_handlers
+
+
+def create_app(config_overrides: dict[str, Any] | None = None) -> Flask:
+    app = Flask(__name__)
+    app.config.update(load_config())
+    if config_overrides:
+        app.config.update(config_overrides)
+
+    if not app.config["SECRET_KEY"]:
+        if not (app.config.get("TESTING") or app.debug):
+            raise RuntimeError("SECRET_KEY must be set (see .env.example).")
+        # Throwaway key for dev/tests: sessions won't survive a restart.
+        app.config["SECRET_KEY"] = secrets.token_hex(32)
+
+    app.json.sort_keys = app.config["JSON_SORT_KEYS"]
+    register_error_handlers(app)
+
+    from wine.api import api_v1
+
+    app.register_blueprint(api_v1)
+    return app
