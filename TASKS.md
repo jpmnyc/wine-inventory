@@ -32,6 +32,10 @@ any order once the phase's first task is complete.
   `{"items": [...], "total": N}`.
 - **Tests:** every task adds tests; `pytest` must pass before checking it off.
   Tests use a temp-dir SQLite DB and the Flask test client.
+- **Git:** finish each task with one commit (message starts `Task X.Y: ...`) and
+  an annotated tag `task-X.Y` on that commit, after checking the box here.
+  `git checkout task-X.Y` returns to any finished step; `git diff task-3.1 task-3.2`
+  shows exactly what one task changed.
 - **Config:** everything from environment variables (`.env` in dev via
   `python-dotenv`); paths default under `DATA_DIR` (`/data` in the container,
   `./data` in dev).
