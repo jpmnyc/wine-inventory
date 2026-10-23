@@ -16,6 +16,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
+from sqlalchemy.sql.elements import ClauseElement
 
 from wine.db import Base
 from wine.models.reference import StorageUnit
@@ -73,6 +74,10 @@ class BottleLot(Base):
     def _v_quantity(self, key, value):
         if value is None:
             raise ValidationError(key, "is required")
+        if isinstance(value, ClauseElement):
+            # In-SQL arithmetic (quantity = quantity - 1) used for race-free
+            # tastings; the quantity >= 0 CHECK constraint guards the result.
+            return value
         return check_int_range(value, key, 0, MAX_QUANTITY)
 
     @validates("purchase_price_cents")

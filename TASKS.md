@@ -183,7 +183,7 @@ any order once the phase's first task is complete.
 - Unknown `storage_unit_id` → 400; `null` unassigns. `wine_id` can't be changed.
 - **Done when:** tests cover CRUD and moving a lot between storage units.
 
-### [ ] 3.4 Tastings (decrements inventory)
+### [x] 3.4 Tastings (decrements inventory)
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/api/v1/wines/<id>/tastings` | optional `bottle_lot_id`; if given, decrement that lot by 1 in the same transaction |
@@ -191,7 +191,14 @@ any order once the phase's first task is complete.
 | DELETE | `/api/v1/tastings/<id>` | restores the lot's quantity by 1 if one was decremented |
 - Decrementing a lot already at 0 → 409. Lot must belong to the same wine → 400.
 - If `bottle_lot_id` is omitted and the wine has exactly one lot with stock,
-  use it; if several, require the client to choose (400 listing lot ids).
+  use it; if several, require the client to choose (400 listing lot ids); if
+  none has stock, log without a lot.
+- `consume: false` logs a tasting without taking a bottle (e.g. at a restaurant).
+- Decrement runs in SQL (`quantity = quantity - 1`) so two devices can't both
+  take the last bottle: the loser hits the `quantity >= 0` CHECK → 409.
+- Dates more than a day in the future → 400. `GET /api/v1/tastings/<id>` added.
+  Responses include the lot's new quantity; DELETE returns 200 with the
+  restored lot instead of 204.
 - **Done when:** tests prove quantity changes are atomic (a failing insert
   leaves quantity unchanged) and delete restores stock.
 
