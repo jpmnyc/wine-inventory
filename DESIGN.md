@@ -172,6 +172,31 @@ Logging a bottle being drunk; decrements the associated lot's quantity.
   details into the form; a regex heuristic guesses the vintage year from the
   extracted text.
 
+## Text, Unicode & Search
+
+Wine names are full of accents and non-English letters (Château, Côte-Rôtie,
+Grüner Veltliner, López de Heredia), so text is Unicode end to end, and
+search must not require typing them exactly.
+
+- **Stored as entered:** every text field keeps the user's original
+  spelling, accents and capitalization (UTF-8 in SQLite). Only surrounding and
+  repeated whitespace is normalized.
+- **Returned as entered:** API responses send the characters themselves
+  (`"Château"`, not `"Château"`).
+- **Search ignores case and accents:** "chateau", "CHATEAU" and "Château"
+  all find "Château Montrose"; "lopez" finds "López". Applies to inventory
+  search (`q`), country/region filters, and the varietal and storage-unit
+  name search.
+  - Implemented with a `fold()` function registered on every SQLite
+    connection: Unicode NFKD decomposition, combining marks dropped, then
+    `str.casefold()`. SQLite's built-in `LIKE`/`NOCASE` fold only ASCII, so
+    they can't be relied on for this.
+- **Duplicate names** (varietals, storage units) are compared ignoring case
+  across all of Unicode ("GRÜNER VELTLINER" duplicates "Grüner Veltliner"),
+  but accents still count: "Rose" and "Rosé" are different names.
+- **Sorting** is case-insensitive; accented letters sort by SQLite's default
+  ordering (fine at this scale; locale-aware collation is out of scope).
+
 ## Backup & Integrity
 
 Because the app now runs on the NAS, the separate read-only remote snapshot is
