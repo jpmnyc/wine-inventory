@@ -50,7 +50,15 @@ def log_in(password: str) -> None:
         raise APIError(
             503, "auth_not_configured", "No password set. Run `flask set-password` first."
         )
-    if not check_password_hash(pw_hash, password):
+    try:
+        matches = check_password_hash(pw_hash, password)
+    except ValueError:  # e.g. truncated or still wrapped in quotes
+        raise APIError(
+            503,
+            "auth_misconfigured",
+            "APP_PASSWORD_HASH is malformed. Re-run `flask set-password` and paste the line.",
+        ) from None
+    if not matches:
         raise APIError(401, "invalid_password", "Incorrect password.")
     session.clear()  # fresh session on login (no fixation)
     session.permanent = True

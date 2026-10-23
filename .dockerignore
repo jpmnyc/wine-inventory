@@ -1,0 +1,17 @@
+# Keep the build context small and free of local data and secrets.
+.git
+.venv
+.idea
+.pytest_cache
+.ruff_cache
+**/__pycache__
+*.egg-info
+data/
+deploy/data/
+deploy/.env
+deploy/config/
+deploy/tailscale/
+.env
+tests/
+*.md
+!README.md

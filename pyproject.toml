@@ -17,6 +17,7 @@ dependencies = [
     "pillow>=10",
     "pillow-heif>=0.16",
     "pytesseract>=0.3.10",
+    "gunicorn>=22",
 ]
 
 [project.optional-dependencies]

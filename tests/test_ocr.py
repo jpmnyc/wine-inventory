@@ -120,3 +120,12 @@ def test_ocr_requires_csrf_header_and_login(api, client, migrated_app):
     assert post(api, label_image(["X"]), headers={}).status_code == 403
     api.post("/api/v1/auth/logout", headers=XHR)
     assert post(client, label_image(["X"])).status_code == 401
+
+
+def test_ocr_langs_from_env(monkeypatch):
+    from wine.services.ocr import ocr_langs
+
+    monkeypatch.delenv("OCR_LANGS", raising=False)
+    assert ocr_langs() == "eng"
+    monkeypatch.setenv("OCR_LANGS", "eng+fra")
+    assert ocr_langs() == "eng+fra"

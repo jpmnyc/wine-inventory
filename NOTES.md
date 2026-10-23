@@ -15,11 +15,11 @@ end of task 7.2.
 
 | | |
 |---|---|
-| Done | Tasks **0.1 – 7.2** (backend + JSON API). 4.2 was folded into 3.2. |
-| Remaining | **8.1** Docker image, **8.2** Compose + Tailscale sidecar, **8.3** deploy to the DS225+; then the UI phase. |
-| Tests | 501 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
+| Done | Tasks **0.1 – 8.1** (backend, JSON API, Docker image). 4.2 was folded into 3.2. |
+| Remaining | **8.2** Compose + Tailscale sidecar, **8.3** deploy to the DS225+; then the UI phase. |
+| Tests | 517 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
 | Repo | Private GitHub repo `jpmnyc/wine-inventory`, branch `main`. |
-| Tags | One annotated tag per task: `task-0.1` … `task-7.2` (no `task-4.2`; see 3.2). |
+| Tags | One annotated tag per task: `task-0.1` … `task-8.1` (no `task-4.2`; see 3.2). |
 | Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings. |
 
 ### Working agreements
@@ -77,6 +77,25 @@ Other commands: `flask db revision -m "..."` (autogenerate; sequential ids),
 `python -m wine.integrity startup|verify`, `python -m wine.alerts weekly|send-pending`.
 `brew install tesseract` for the OCR tests (they skip without it).
 
+Docker (OrbStack on this Mac: `brew install --cask orbstack`):
+
+```sh
+docker build -t wine-inventory:dev .                      # native arm64, fast
+docker build --platform linux/amd64 -t wine-inventory .   # what the NAS runs (emulated)
+docker run -d -p 18000:8000 --env-file app.env --user "$(id -u):$(id -g)" \
+    -v "$PWD/data-docker:/data" wine-inventory:dev
+```
+
+### Dependencies
+`pyproject.toml` holds the ranges; **`requirements.txt` pins exact versions for
+the image** and is generated, not hand-edited. After changing dependencies:
+
+```sh
+python3.12 -m venv /tmp/lock && /tmp/lock/bin/pip install .
+( head -2 requirements.txt; /tmp/lock/bin/pip freeze --exclude-editable | grep -vi '^wine-inventory' ) > requirements.new
+mv requirements.new requirements.txt && rm -rf /tmp/lock build *.egg-info
+```
+
 ---
 
 ## 4. Architecture
@@ -100,6 +119,9 @@ wine/
   api/             thin blueprints: parse → call service → dump
   backup.py, integrity.py, alerts.py, maintenance.py, mail.py
                    maintenance commands, runnable without Flask
+  maintenance_page.py  stdlib-only 503 server used when the startup check fails
+Dockerfile, docker/entrypoint.sh, requirements.txt   the image (8.1)
+deploy/            compose.yaml + Tailscale serve config (8.2)
 ```
 
 Layering rule: **services never import Flask**, so the later Jinja pages, the
@@ -274,25 +296,36 @@ Things that cost time or would have bitten in production — worth remembering.
   first digit too.
 - **Generated test data must respect validators**: e.g. vintages > next year
   are (correctly) rejected; one perf test generated 2029.
+- **`docker run --env-file` keeps quotes; Compose and dotenv strip them**
+  (8.1). `APP_PASSWORD_HASH='…'` reached the app with literal quotes, the hash
+  check raised, and login returned 500. Config now strips one pair of matching
+  quotes (`wine.config.env()`), and a malformed hash is a clear 503
+  `auth_misconfigured`.
+- **Arbitrary container uid has no home dir** (8.1): gunicorn 26 tried to create
+  `/.gunicorn`. The image sets `HOME=/tmp`.
+- **Pillow's built-in font has no accented glyphs** — an OCR check that read
+  "CHXTEAU" was the test image, not Tesseract. Use a real TTF for such tests.
 
 ---
 
-## 8. Hand-off for tasks 8.1 – 8.3
+## 8. Deployment: what's built and what 8.2 – 8.3 must get right
 
-Everything the deployment tasks must get right, collected in one place.
-
-- **Image**: `python:3.12-slim`, `apt install tesseract-ocr` (plus
-  `tesseract-ocr-fra`/`-ita`/`-deu`/`-spa` if labels in those languages
-  matter), non-root user, `/data` volume, copy the **whole repo** (the
-  `migrations/` folder sits beside the `wine/` package, not inside it).
-  pillow-heif ships manylinux x86-64 wheels (the DS225+ is x86-64).
-- **Entrypoint order**:
-  1. `python -m wine.integrity startup` — exit 1 ⇒ don't start the app; serve
-     a static 503 maintenance page instead of crash-looping.
+- **Image (done, 8.1)**: `python:3.12-slim` + Tesseract with eng, fra, deu,
+  ita, spa, por (`OCR_LANGS`), tini as PID 1, non-root (uid 1000 by default;
+  any uid works), `HOME=/tmp`, `/data` volume, HEALTHCHECK on
+  `/api/v1/health`. Code is copied to `/app` and run from there, **not
+  pip-installed**, because `migrations/` sits beside the package. Deps from
+  pinned `requirements.txt`. ~490 MB. Verified on arm64 and, emulated, on
+  linux/amd64 (the DS225+).
+- **Entrypoint (done, `docker/entrypoint.sh`)**:
+  1. `python -m wine.integrity startup` — on failure, send queued alerts and
+     `exec python -m wine.maintenance_page` (503 for everything; healthcheck
+     goes unhealthy) instead of crash-looping.
   2. `flask --app wine db upgrade`
-  3. `python -m wine.alerts send-pending` (non-fatal)
-  4. `gunicorn -w 2 'wine:create_app()'`
-  - `flask seed-varietals` once on first install.
+  3. `flask seed-varietals` — only when the check reported a **fresh** install.
+  4. `python -m wine.alerts send-pending` (non-fatal)
+  5. `gunicorn` on `$BIND` (default `0.0.0.0:8000`), `$WEB_WORKERS` (2),
+     90 s timeout (OCR can take 30 s).
 - **Env** (`/volume1/WineInventory/config/.env`): `SECRET_KEY`,
   `APP_PASSWORD_HASH='…'` (keep the single quotes — the hash contains `$`),
   `DATA_DIR=/data`, `SESSION_COOKIE_SECURE=true`, **`PROXY_FIX_X_FOR=1`**,

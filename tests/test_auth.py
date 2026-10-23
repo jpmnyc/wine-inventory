@@ -145,3 +145,41 @@ def test_set_password_cli_rejects_short_password(app):
     result = app.test_cli_runner().invoke(args=["set-password"], input="short\nshort\n")
     assert result.exit_code != 0
     assert "at least 8" in result.output
+
+
+def test_malformed_hash_is_503_not_500(app, client):
+    app.config["APP_PASSWORD_HASH"] = "'scrypt:32768:8:1$abc$def'"
+    resp = client.post("/api/v1/auth/login", json={"password": "anything-at-all"})
+    assert resp.status_code == 503
+    assert resp.get_json()["error"]["code"] == "auth_misconfigured"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("'abc$def'", "abc$def"),
+        ('"abc"', "abc"),
+        ("abc", "abc"),
+        ("'abc", "'abc"),
+        ("''", ""),
+        ("'", "'"),
+    ],
+)
+def test_env_strips_one_pair_of_matching_quotes(monkeypatch, raw, expected):
+    from wine.config import env
+
+    monkeypatch.setenv("WINE_TEST_VAR", raw)
+    assert env("WINE_TEST_VAR") == expected
+
+
+def test_quoted_hash_in_environment_works(monkeypatch, tmp_path, password):
+    from werkzeug.security import generate_password_hash
+
+    from wine import create_app
+
+    monkeypatch.setenv(
+        "APP_PASSWORD_HASH", "'" + generate_password_hash(password, "pbkdf2:sha256:1000") + "'"
+    )
+    app = create_app({"TESTING": True, "DATA_DIR": tmp_path})
+    resp = app.test_client().post("/api/v1/auth/login", json={"password": password})
+    assert resp.status_code == 200

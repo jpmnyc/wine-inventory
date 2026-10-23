@@ -389,7 +389,7 @@ any order once the phase's first task is complete.
 
 ## Phase 8 — Packaging & deployment
 
-### [ ] 8.1 Container image
+### [x] 8.1 Container image
 - `Dockerfile`: `python:3.12-slim`, `apt install tesseract-ocr`, non-root
   user, `/data` volume. Entrypoint: `python -m wine.integrity startup` →
   `flask db upgrade` → `gunicorn -w 2 'wine:create_app()'`. (Integrity first,
@@ -398,6 +398,15 @@ any order once the phase's first task is complete.
   startup check (non-fatal) so a restore is reported immediately. If startup exits non-zero, serve a static 503 maintenance page
   instead of crash-looping.
 - `HEALTHCHECK` on `/api/v1/health`.
+- Settled in 8.1: code runs from `/app` (not pip-installed — migrations sit
+  beside the package); deps from pinned `requirements.txt`; tini as PID 1;
+  `HOME=/tmp` for arbitrary uids; Tesseract + 5 extra languages via
+  `OCR_LANGS`; grapes seeded only on a fresh install; failed startup check →
+  stdlib 503 maintenance page (healthcheck unhealthy). Config strips one pair
+  of quotes from env values (`docker run --env-file` keeps them). Verified:
+  fresh start, login, data survives restart, auto-restore after corruption,
+  maintenance page + blocked restart, multi-language OCR, and a linux/amd64
+  build (emulated).
 - **Done when:** `docker build` + `docker run -v ./data:/data` serves health
   locally and survives a restart with data intact.
 

@@ -4,6 +4,7 @@ OCR runs locally with Tesseract (DESIGN.md "Data Entry Flows"). Parsing is
 deliberately shallow — the user reviews the text and fills the form.
 """
 
+import os
 import re
 from dataclasses import dataclass
 from typing import BinaryIO
@@ -15,6 +16,9 @@ from wine.services.photos import load_image
 from wine.validation import next_year
 
 OCR_TIMEOUT_S = 30
+# Tesseract language packs to use, e.g. "eng+fra+deu+ita+spa+por" (the Docker
+# image installs these). Defaults to English, which every install has.
+DEFAULT_LANGS = "eng"
 OCR_MAX_EDGE = 2500  # big enough for small print, small enough to stay fast
 OCR_MIN_EDGE = 1000  # upscale tiny images; Tesseract struggles below ~20px glyphs
 MIN_VINTAGE = 1900
@@ -117,6 +121,10 @@ def _clean(text: str) -> str:
     return "\n".join(line for line in lines if line)
 
 
+def ocr_langs() -> str:
+    return os.environ.get("OCR_LANGS", "").strip() or DEFAULT_LANGS
+
+
 def tesseract_available() -> bool:
     try:
         pytesseract.get_tesseract_version()
@@ -129,7 +137,9 @@ def read_label(stream: BinaryIO) -> LabelText:
     img = _prepare(load_image(stream))
     try:
         # psm 11: sparse text — labels are scattered words, not paragraphs.
-        raw = pytesseract.image_to_string(img, config="--psm 11", timeout=OCR_TIMEOUT_S)
+        raw = pytesseract.image_to_string(
+            img, lang=ocr_langs(), config="--psm 11", timeout=OCR_TIMEOUT_S
+        )
     except pytesseract.TesseractNotFoundError:
         raise OCRUnavailable("Tesseract is not installed on the server.") from None
     except RuntimeError as exc:  # pytesseract signals its timeout this way
