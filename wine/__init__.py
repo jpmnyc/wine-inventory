@@ -20,6 +20,7 @@ def create_app(config_overrides: dict[str, Any] | None = None) -> Flask:
         app.config["SECRET_KEY"] = secrets.token_hex(32)
 
     app.json.sort_keys = app.config["JSON_SORT_KEYS"]
+    app.json.ensure_ascii = False  # send "Grüner", not "Gr\u00fcner"
     register_error_handlers(app)
 
     from wine import auth, db, security

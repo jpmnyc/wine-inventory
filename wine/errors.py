@@ -4,6 +4,9 @@ from typing import Any
 from flask import Flask, jsonify
 from werkzeug.exceptions import HTTPException
 
+from wine.exceptions import ConflictError, NotFoundError
+from wine.validation import ValidationError
+
 log = logging.getLogger(__name__)
 
 
@@ -38,6 +41,20 @@ def register_error_handlers(app: Flask) -> None:
     @app.errorhandler(APIError)
     def handle_api_error(exc: APIError):
         return error_response(exc.status, exc.code, exc.message, exc.details)
+
+    @app.errorhandler(ValidationError)
+    def handle_validation_error(exc: ValidationError):
+        return error_response(
+            400, "validation_error", "Invalid input.", {"fields": {exc.field: exc.message}}
+        )
+
+    @app.errorhandler(NotFoundError)
+    def handle_not_found(exc: NotFoundError):
+        return error_response(404, "not_found", str(exc), {"kind": exc.kind, "id": exc.id})
+
+    @app.errorhandler(ConflictError)
+    def handle_conflict(exc: ConflictError):
+        return error_response(409, "conflict", exc.message, exc.details)
 
     @app.errorhandler(HTTPException)
     def handle_http_exception(exc: HTTPException):

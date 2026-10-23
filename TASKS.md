@@ -30,8 +30,13 @@ any order once the phase's first task is complete.
   `X-Requested-With: XMLHttpRequest` (CSRF check, task 2.2). Errors always
   `{"error": {"code": "...", "message": "...", "details": {...}}}` with a
   proper status (400 validation, 401 auth, 404 missing, 409 conflict).
-  List endpoints take `limit` (default 50, max 200) and `offset`, and return
-  `{"items": [...], "total": N}`.
+  Validation errors put per-field messages in `details.fields`
+  (`{"name": "must not be blank"}`). List endpoints take `limit` (default 50,
+  max 200) and `offset`, and return `{"items": [...], "total": N, "limit", "offset"}`.
+- **Layers:** services raise Flask-free `ValidationError` / `NotFoundError` /
+  `ConflictError` (`wine/validation.py`, `wine/exceptions.py`), mapped to
+  400/404/409 in `wine/errors.py`. Request bodies are Pydantic models with
+  unknown fields rejected (`wine/schemas`); helpers in `wine/api/common.py`.
 - **Tests:** every task adds tests; `pytest` must pass before checking it off.
   Tests use a temp-dir SQLite DB and the Flask test client.
 - **Git:** finish each task with one commit (message starts `Task X.Y: ...`) and
@@ -137,14 +142,16 @@ any order once the phase's first task is complete.
 
 ## Phase 3 — Core CRUD API
 
-### [ ] 3.1 Varietals & storage units
+### [x] 3.1 Varietals & storage units
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/v1/varietals` | `?q=` name filter |
+| GET | `/api/v1/varietals` | `?q=` name filter; sorted by name |
 | POST | `/api/v1/varietals` | 409 on duplicate name |
-| PATCH/DELETE | `/api/v1/varietals/<id>` | delete → 409 if used by a wine |
+| GET/PATCH/DELETE | `/api/v1/varietals/<id>` | delete → 409 if used by a wine |
 | GET/POST | `/api/v1/storage-units` | |
-| PATCH/DELETE | `/api/v1/storage-units/<id>` | delete → 409 if lots reference it |
+| GET/PATCH/DELETE | `/api/v1/storage-units/<id>` | delete → 409 if lots reference it |
+- Responses include usage counts so the UI can show them and grey out delete:
+  varietals `wine_count`; storage units `lot_count`, `bottle_count`.
 - Duplicate check in the service uses `str.casefold()` before insert/rename:
   the DB's `NOCASE` unique constraint only folds ASCII, so it would allow
   "Grüner Veltliner" alongside "GRÜNER VELTLINER".

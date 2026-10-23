@@ -51,3 +51,9 @@ def migrated_app(app):
 def session(migrated_app):
     with migrated_app.app_context():
         yield get_session()
+
+
+@pytest.fixture
+def api(migrated_app, auth_client):
+    """Logged-in client against a fully migrated database."""
+    return auth_client

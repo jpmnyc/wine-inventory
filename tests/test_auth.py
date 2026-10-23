@@ -64,7 +64,7 @@ def test_login_requires_password_field(client, body):
     else:
         resp = client.post("/api/v1/auth/login", json=body)
     assert resp.status_code == 400
-    assert resp.get_json()["error"]["details"] == {"field": "password"}
+    assert list(resp.get_json()["error"]["details"]["fields"]) == ["password"]
 
 
 def test_login_when_no_password_configured(app, client, login):
