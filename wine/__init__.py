@@ -23,10 +23,12 @@ def create_app(config_overrides: dict[str, Any] | None = None) -> Flask:
     register_error_handlers(app)
 
     from wine import db
+    from wine.cli import register_cli
     from wine.migrate import db_cli
 
     db.init_app(app)
     app.cli.add_command(db_cli)
+    register_cli(app)
 
     from wine.api import api_v1
 

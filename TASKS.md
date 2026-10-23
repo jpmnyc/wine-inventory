@@ -72,7 +72,7 @@ any order once the phase's first task is complete.
 
 ## Phase 1 — Data model
 
-### [ ] 1.1 Reference tables: `varietals`, `storage_units`
+### [x] 1.1 Reference tables: `varietals`, `storage_units`
 - Models per `DESIGN.md`; `name` unique (case-insensitive) and non-empty.
 - Migration + seed command `flask seed-varietals` (idempotent; ~40 common
   grapes — the exact list is an open question, start with a reasonable one).
@@ -129,7 +129,11 @@ any order once the phase's first task is complete.
 | PATCH/DELETE | `/api/v1/varietals/<id>` | delete → 409 if used by a wine |
 | GET/POST | `/api/v1/storage-units` | |
 | PATCH/DELETE | `/api/v1/storage-units/<id>` | delete → 409 if lots reference it |
-- **Done when:** full CRUD tests incl. duplicate and in-use conflicts.
+- Duplicate check in the service uses `str.casefold()` before insert/rename:
+  the DB's `NOCASE` unique constraint only folds ASCII, so it would allow
+  "Grüner Veltliner" alongside "GRÜNER VELTLINER".
+- **Done when:** full CRUD tests incl. duplicate (incl. non-ASCII case) and
+  in-use conflicts.
 
 ### [ ] 3.2 Wines
 | Method | Path | Notes |

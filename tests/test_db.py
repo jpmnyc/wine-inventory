@@ -1,8 +1,12 @@
 import sqlite3
 
+from alembic.autogenerate import compare_metadata
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import text
 
-from wine.db import db_path, get_engine, get_session
+from wine.db import Base, db_path, get_engine, get_session
+from wine.migrate import alembic_config
 
 
 def test_sqlite_pragmas_are_set_on_every_connection(app):
@@ -34,8 +38,15 @@ def test_flask_db_upgrade_creates_db_at_head(app, tmp_path):
         }
     finally:
         conn.close()
-    assert version == "0001"
-    assert tables == {"alembic_version"}
+    assert version == ScriptDirectory.from_config(alembic_config(app)).get_current_head()
+    assert tables == {"alembic_version"} | set(Base.metadata.tables)
+
+
+def test_migrations_match_models(migrated_app):
+    """Fails if a model changed without a matching `flask db revision`."""
+    with get_engine(migrated_app).connect() as conn:
+        diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
+    assert diff == []
 
 
 def test_upgrade_is_idempotent(app):
