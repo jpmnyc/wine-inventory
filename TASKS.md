@@ -9,7 +9,7 @@ any order once the phase's first task is complete.
 ## Conventions (apply to every task)
 
 - **Stack:** Python 3.12, Flask 3, SQLAlchemy 2.0 (typed `Mapped[]` models),
-  Alembic via Flask-Migrate, Pydantic v2 for request/response validation,
+  Alembic (wrapped as `flask db ...`), Pydantic v2 for request/response validation,
   pytest. Lint/format with `ruff`.
 - **Layout:**
   ```
@@ -55,12 +55,16 @@ any order once the phase's first task is complete.
 - **Done when:** `flask --app wine run` serves health; `pytest` passes a health
   test and a 404-shape test; `ruff check` is clean.
 
-### [ ] 0.2 Database setup
+### [x] 0.2 Database setup
 - `wine/db.py`: SQLAlchemy engine on `DATA_DIR/wine.db`; on every connection set
   `PRAGMA journal_mode=WAL`, `synchronous=NORMAL`, `foreign_keys=ON`.
 - Session-per-request (scoped session torn down on app context teardown).
-- Flask-Migrate initialized (`render_as_batch=True` — required for SQLite
-  `ALTER TABLE`).
+- Alembic migrations in `migrations/`, run via a small `flask db` command group
+  (`upgrade`, `downgrade`, `revision -m`, `current`, `history`) in
+  `wine/migrate.py`; `render_as_batch=True` (required for SQLite `ALTER TABLE`);
+  sequential revision ids (`0001`, `0002`, …); empty `0001` baseline.
+  (Plain Alembic rather than Flask-Migrate, which requires Flask-SQLAlchemy —
+  models and services stay usable without Flask.)
 - **Done when:** `flask db upgrade` creates an empty DB; a test asserts the three
   pragmas are active.
 

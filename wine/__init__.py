@@ -22,6 +22,12 @@ def create_app(config_overrides: dict[str, Any] | None = None) -> Flask:
     app.json.sort_keys = app.config["JSON_SORT_KEYS"]
     register_error_handlers(app)
 
+    from wine import db
+    from wine.migrate import db_cli
+
+    db.init_app(app)
+    app.cli.add_command(db_cli)
+
     from wine.api import api_v1
 
     app.register_blueprint(api_v1)
