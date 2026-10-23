@@ -100,14 +100,19 @@ any order once the phase's first task is complete.
 
 ## Phase 2 — Auth
 
-### [ ] 2.1 Password login + session
+### [x] 2.1 Password login + session
 - `flask set-password` CLI: prompts, prints a hash (werkzeug `scrypt`) to put
   in `APP_PASSWORD_HASH`. (Password lives in config, not the DB, per design.)
 - `POST /api/v1/auth/login {password}` → sets session cookie;
   `POST /api/v1/auth/logout`; `GET /api/v1/auth/me` → `{"authenticated": bool}`.
 - Cookie: `Secure` (configurable off for local dev), `HttpOnly`, `SameSite=Lax`,
   30-day permanent session.
-- `@login_required` applied to every blueprint except health and auth.
+- Protected by default: an app-level check requires login for every `/api/...`
+  route unless its view is marked `@public` (health, login, logout, me). A guard
+  test fails if the public set changes, so new endpoints can't be left open by
+  accident.
+- Sessions carry a fingerprint of the password hash, so changing the password
+  logs out every device.
 - **Done when:** tests show 401 without login, 200 after, 401 after logout.
 
 ### [ ] 2.2 Rate limiting + CSRF

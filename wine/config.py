@@ -1,8 +1,21 @@
 import os
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
+
+
+def env_bool(name: str, default: bool) -> bool:
+    raw = os.environ.get(name)
+    if raw is None or raw.strip() == "":
+        return default
+    value = raw.strip().lower()
+    if value in {"1", "true", "yes", "on"}:
+        return True
+    if value in {"0", "false", "no", "off"}:
+        return False
+    raise RuntimeError(f"{name} must be true or false, got {raw!r}")
 
 
 def load_config() -> dict[str, Any]:
@@ -18,4 +31,11 @@ def load_config() -> dict[str, Any]:
         "SMTP_PASSWORD": os.environ.get("SMTP_PASSWORD") or None,
         "SMTP_FROM": os.environ.get("SMTP_FROM") or None,
         "JSON_SORT_KEYS": False,
+        # Session cookie. Secure is on by default (the app is served over HTTPS
+        # via Tailscale); set SESSION_COOKIE_SECURE=false for plain-http local dev.
+        "SESSION_COOKIE_NAME": "wine_session",
+        "SESSION_COOKIE_SECURE": env_bool("SESSION_COOKIE_SECURE", True),
+        "SESSION_COOKIE_HTTPONLY": True,
+        "SESSION_COOKIE_SAMESITE": "Lax",
+        "PERMANENT_SESSION_LIFETIME": timedelta(days=30),
     }
