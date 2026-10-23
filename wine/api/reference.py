@@ -11,8 +11,7 @@ from wine.services import reference as svc
 def _make_blueprint(name: str, url_prefix: str, kind: svc.NamedKind, out) -> Blueprint:
     bp = Blueprint(name, __name__, url_prefix=url_prefix)
 
-    def dump(row: dict) -> dict:
-        return out.model_validate(row).model_dump()
+    dump = out.dump
 
     @bp.get("")
     def list_items():

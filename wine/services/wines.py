@@ -1,0 +1,138 @@
+"""Create, read, update, delete catalog wines and their grape blends."""
+
+from collections.abc import Sequence
+from datetime import date
+from typing import Any, Protocol
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
+
+from wine.exceptions import ConflictError, NotFoundError
+from wine.models import BottleLot, TastingEvent, Varietal, Wine, WineVarietal
+from wine.services.drink_window import DEFAULT_SOON_YEARS, drink_status
+from wine.validation import ValidationError
+
+# Fields a client may set directly. Photos (task 5.1) have their own endpoints.
+EDITABLE_FIELDS = frozenset(
+    {
+        "producer",
+        "wine_name",
+        "vintage",
+        "wine_type",
+        "region",
+        "country",
+        "abv",
+        "volume_ml",
+        "drink_from_year",
+        "drink_to_year",
+        "barcode",
+        "notes",
+    }
+)
+
+
+class BlendItem(Protocol):
+    varietal_id: int
+    percentage: float | None
+
+
+def _load(session: Session, wine_id: int) -> Wine:
+    wine = session.scalar(
+        select(Wine)
+        .where(Wine.id == wine_id)
+        .options(
+            selectinload(Wine.varietals),
+            selectinload(Wine.lots),
+            selectinload(Wine.tastings),
+        )
+    )
+    if wine is None:
+        raise NotFoundError("wine", wine_id)
+    return wine
+
+
+def _build_blend(session: Session, items: Sequence[BlendItem]) -> list[WineVarietal]:
+    ids = [item.varietal_id for item in items]
+    known = {v.id: v for v in session.scalars(select(Varietal).where(Varietal.id.in_(ids)))}
+    blend = []
+    for position, item in enumerate(items):
+        varietal = known.get(item.varietal_id)
+        if varietal is None:
+            raise ValidationError(f"varietals.{position}.varietal_id", "unknown varietal")
+        blend.append(WineVarietal(varietal=varietal, percentage=item.percentage, position=position))
+    return blend
+
+
+def _apply(wine: Wine, fields: dict[str, Any]) -> None:
+    unknown = set(fields) - EDITABLE_FIELDS
+    if unknown:
+        raise ValidationError(sorted(unknown)[0], "is not an editable field")
+    for name, value in fields.items():
+        setattr(wine, name, value)
+
+
+def get_wine(session: Session, wine_id: int) -> Wine:
+    return _load(session, wine_id)
+
+
+def create_wine(
+    session: Session, fields: dict[str, Any], blend: Sequence[BlendItem] | None = None
+) -> Wine:
+    wine = Wine()
+    _apply(wine, fields)
+    wine.varietals = _build_blend(session, blend or [])
+    session.add(wine)
+    session.commit()
+    return _load(session, wine.id)
+
+
+def update_wine(
+    session: Session,
+    wine_id: int,
+    fields: dict[str, Any],
+    blend: Sequence[BlendItem] | None = None,
+) -> Wine:
+    """Change only `fields` given; `blend=None` keeps the blend, [] clears it."""
+    wine = _load(session, wine_id)
+    _apply(wine, fields)
+    if blend is not None:
+        wine.varietals = _build_blend(session, blend)
+    session.commit()
+    session.expire(wine)  # pick up updated_at and re-sorted relationships
+    return _load(session, wine_id)
+
+
+def delete_wine(session: Session, wine_id: int) -> None:
+    wine = _load(session, wine_id)
+    lots = session.scalar(select(func.count()).where(BottleLot.wine_id == wine_id)) or 0
+    tastings = session.scalar(select(func.count()).where(TastingEvent.wine_id == wine_id)) or 0
+    if lots or tastings:
+        raise ConflictError(
+            "This wine has bottle lots or tastings and can't be deleted. "
+            "Delete those first, or keep the wine for its history.",
+            {"lot_count": lots, "tasting_count": tastings},
+        )
+    session.delete(wine)
+    session.commit()
+
+
+def wine_detail(wine: Wine, today: date, soon_years: int = DEFAULT_SOON_YEARS) -> dict[str, Any]:
+    """Everything the wine detail view needs, with derived values."""
+    data = {name: getattr(wine, name) for name in EDITABLE_FIELDS}
+    data.update(
+        id=wine.id,
+        wine_type=wine.wine_type.value,
+        created_at=wine.created_at,
+        updated_at=wine.updated_at,
+        drink_status=drink_status(
+            wine.drink_from_year, wine.drink_to_year, today, soon_years
+        ).value,
+        bottles_on_hand=sum(lot.quantity for lot in wine.lots),
+        varietals=[
+            {"varietal_id": wv.varietal_id, "name": wv.varietal.name, "percentage": wv.percentage}
+            for wv in wine.varietals
+        ],
+        lots=wine.lots,
+        tastings=wine.tastings,
+    )
+    return data

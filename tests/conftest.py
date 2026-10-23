@@ -2,7 +2,6 @@ import pytest
 from werkzeug.security import generate_password_hash
 
 from wine import create_app
-from wine.db import get_session
 from wine.migrate import upgrade
 from wine.security import limiter
 
@@ -49,8 +48,15 @@ def migrated_app(app):
 
 @pytest.fixture
 def session(migrated_app):
-    with migrated_app.app_context():
-        yield get_session()
+    """A standalone session for arranging/inspecting data directly.
+
+    Deliberately not tied to an app context: if the test held one open, the
+    test client would reuse it for every request, so requests would share this
+    session and per-request teardown would never run — hiding real bugs.
+    """
+    s = migrated_app.extensions["db_sessionmaker"]()
+    yield s
+    s.close()
 
 
 @pytest.fixture

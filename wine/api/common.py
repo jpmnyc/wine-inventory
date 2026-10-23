@@ -31,7 +31,9 @@ def parse_body[M: pydantic.BaseModel](model: type[M]) -> M:
     if not isinstance(data, dict):
         raise validation_failed({"body": "must be a JSON object"})
     try:
-        return model.model_validate(data)
+        # From the raw JSON (not the parsed dict) so strict mode still accepts
+        # ISO date strings — see RequestModel.
+        return model.model_validate_json(request.get_data())
     except pydantic.ValidationError as exc:
         raise validation_failed(_field_errors(exc)) from None
 

@@ -158,7 +158,7 @@ any order once the phase's first task is complete.
 - **Done when:** full CRUD tests incl. duplicate (incl. non-ASCII case) and
   in-use conflicts.
 
-### [ ] 3.2 Wines
+### [x] 3.2 Wines
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/api/v1/wines` | body may include `varietals: [{varietal_id, percentage?}]` |
@@ -166,7 +166,11 @@ any order once the phase's first task is complete.
 | PATCH | `/api/v1/wines/<id>` | sending `varietals` replaces the whole blend |
 | DELETE | `/api/v1/wines/<id>` | 409 if lots/tastings exist |
 - Blend validation: percentages optional, but if given must sum ≤ 100; no
-  duplicate varietal in one wine.
+  duplicate varietal in one wine; unknown `varietal_id` → 400 naming the item
+  (`varietals.1.varietal_id`). `varietals: null` or `[]` on PATCH clears the blend.
+- Detail also returns `drink_status` and `bottles_on_hand`; timestamps are ISO
+  8601 UTC with `Z`, dates ISO. `label_photo_path` isn't client-editable
+  (photos get their own endpoints in 5.1).
 - **Done when:** tests cover create/read/update/delete and each validation rule.
 
 ### [ ] 3.3 Bottle lots
@@ -203,7 +207,10 @@ any order once the phase's first task is complete.
 - **Done when:** tests cover each filter and combinations; query count per
   request is bounded (no N+1 — use `selectinload`).
 
-### [ ] 4.2 Drink-window logic (service, no endpoint)
+### [x] 4.2 Drink-window logic (service, no endpoint) — *done in 3.2*
+- *Built as part of 3.2, which needed it for the wine detail response:*
+  `wine/services/drink_window.py`, tests in `tests/test_drink_window.py`.
+  Year-granular; a window with only one end set is handled too.
 - One pure function `drink_status(wine, today) -> status` used everywhere.
   Rules: no window → `unknown`; before `drink_from` → `not_ready`; within
   window and `drink_to` within 1 year (configurable) → `drink_soon`; past

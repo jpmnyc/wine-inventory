@@ -1,0 +1,91 @@
+from datetime import date
+
+from wine.schemas import RequestModel, ResponseModel, UTCDateTime
+
+# Field-level rules (ranges, enum values, blank text) live on the ORM models so
+# every caller shares them; these schemas only fix the JSON shape and types.
+
+
+class BlendItemIn(RequestModel):
+    varietal_id: int
+    percentage: float | None = None
+
+
+class WineFieldsIn(RequestModel):
+    producer: str | None = None
+    wine_name: str | None = None
+    vintage: int | None = None
+    wine_type: str | None = None
+    region: str | None = None
+    country: str | None = None
+    abv: float | None = None
+    volume_ml: int | None = None
+    drink_from_year: int | None = None
+    drink_to_year: int | None = None
+    barcode: str | None = None
+    notes: str | None = None
+    # Whole blend, in display order. On PATCH, sending it replaces the blend;
+    # omitting it leaves the blend unchanged; [] clears it.
+    varietals: list[BlendItemIn] | None = None
+
+
+class WineCreateIn(WineFieldsIn):
+    producer: str
+    wine_type: str
+
+
+class WineUpdateIn(WineFieldsIn):
+    """Partial update: only fields present in the body change; null clears."""
+
+
+class BlendItemOut(ResponseModel):
+    varietal_id: int
+    name: str
+    percentage: float | None
+
+
+class StorageUnitRef(ResponseModel):
+    id: int
+    name: str
+
+
+class LotOut(ResponseModel):
+    id: int
+    quantity: int
+    purchase_date: date | None
+    purchase_price_cents: int | None
+    purchase_source: str | None
+    storage_unit: StorageUnitRef | None
+    rack_number: str | None
+    added_at: UTCDateTime
+
+
+class TastingOut(ResponseModel):
+    id: int
+    date: date
+    rating: float | None
+    notes: str | None
+    bottle_lot_id: int | None
+
+
+class WineOut(ResponseModel):
+    id: int
+    producer: str
+    wine_name: str | None
+    vintage: int | None
+    wine_type: str
+    region: str | None
+    country: str | None
+    abv: float | None
+    volume_ml: int
+    drink_from_year: int | None
+    drink_to_year: int | None
+    drink_status: str
+    barcode: str | None
+    notes: str | None
+    bottles_on_hand: int
+    varietals: list[BlendItemOut]
+    lots: list[LotOut]
+    tastings: list[TastingOut]  # newest first
+    created_at: UTCDateTime
+    updated_at: UTCDateTime
