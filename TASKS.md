@@ -206,13 +206,22 @@ any order once the phase's first task is complete.
 
 ## Phase 4 — Queries & derived values
 
-### [ ] 4.1 Inventory list / search
+### [x] 4.1 Inventory list / search
 - `GET /api/v1/wines` with filters: `q` (producer/name/region text),
   `type`, `country`, `region`, `varietal_id`, `storage_unit_id`,
   `vintage_min`/`vintage_max`, `in_stock` (default true), `drink_status`
   (`not_ready|ready|drink_soon|past`).
 - Sort: `producer` (default), `vintage`, `added`, `drink_to`, `value`.
-- Each item includes bottles on hand and storage locations summary.
+- Each item includes bottles on hand, `value_cents`, grape names, and
+  locations (stocked lots grouped by storage unit + rack).
+- Details settled in 4.1: `type` and `drink_status` take comma lists;
+  `in_stock` is `true` (default) / `false` / `any`; `storage_unit_id` matches
+  lots that still hold bottles; a vintage bound excludes NV; sort keys accept
+  a `-` prefix for descending, and NV / no-window wines sort last either way.
+  Unknown query parameters → 400.
+- Text search and country/region matching ignore case **and accents**
+  ("chateau" finds "Château") via a `fold()` SQL function registered on every
+  connection; the 3.1 name search uses it too.
 - **Done when:** tests cover each filter and combinations; query count per
   request is bounded (no N+1 — use `selectinload`).
 

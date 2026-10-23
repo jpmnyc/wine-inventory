@@ -89,3 +89,28 @@ class WineOut(ResponseModel):
     tastings: list[TastingOut]  # newest first
     created_at: UTCDateTime
     updated_at: UTCDateTime
+
+
+class LocationOut(ResponseModel):
+    storage_unit: StorageUnitRef | None
+    rack_number: str | None
+    quantity: int
+
+
+class WineListItemOut(ResponseModel):
+    id: int
+    producer: str
+    wine_name: str | None
+    vintage: int | None
+    wine_type: str
+    region: str | None
+    country: str | None
+    volume_ml: int
+    drink_from_year: int | None
+    drink_to_year: int | None
+    drink_status: str
+    bottles_on_hand: int
+    value_cents: int  # Σ quantity × purchase price; lots without a price count as 0
+    varietals: list[str]
+    locations: list[LocationOut]  # stocked lots grouped by storage unit + rack
+    created_at: UTCDateTime

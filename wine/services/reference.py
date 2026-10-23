@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from wine.exceptions import ConflictError, NotFoundError
 from wine.models import BottleLot, StorageUnit, Varietal, WineVarietal
 from wine.models.reference import normalize_name
+from wine.services.search import contains
 
 Usage = dict[str, int]
 
@@ -95,10 +96,7 @@ def list_named(
 ) -> tuple[list[dict[str, Any]], int]:
     stmt = select(kind.model)
     if q and q.strip():
-        pattern = (
-            "%" + q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-        )
-        stmt = stmt.where(kind.model.name.ilike(pattern, escape="\\"))
+        stmt = stmt.where(contains([kind.model.name], q))
     total = session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     objs = session.scalars(
         stmt.order_by(kind.model.name, kind.model.id).limit(limit).offset(offset)

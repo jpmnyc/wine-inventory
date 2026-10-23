@@ -38,6 +38,14 @@ def parse_body[M: pydantic.BaseModel](model: type[M]) -> M:
         raise validation_failed(_field_errors(exc)) from None
 
 
+def parse_query[M: pydantic.BaseModel](model: type[M]) -> M:
+    """Validate query-string args against `model`; 400 with per-parameter messages."""
+    try:
+        return model.model_validate(request.args.to_dict())
+    except pydantic.ValidationError as exc:
+        raise validation_failed(_field_errors(exc)) from None
+
+
 @dataclass(frozen=True)
 class Page:
     limit: int

@@ -4,6 +4,7 @@ Kept free of Flask so services and CLI modules (backup, integrity) can use it
 directly; `init_app` wires it into Flask with one session per request.
 """
 
+import unicodedata
 from pathlib import Path
 
 from flask import Flask, g
@@ -39,7 +40,17 @@ def _validate_before_flush(session: Session, _ctx, _instances) -> None:
             obj.validate()
 
 
+def fold(value: str | None) -> str | None:
+    """Accent- and case-insensitive form for searching: "Château" -> "chateau"."""
+    if value is None:
+        return None
+    decomposed = unicodedata.normalize("NFKD", value)
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
+
+
 def _set_sqlite_pragmas(dbapi_conn, _record) -> None:
+    # SQL-callable fold(); SQLite's own LIKE/lower() only fold ASCII.
+    dbapi_conn.create_function("fold", 1, fold, deterministic=True)
     cursor = dbapi_conn.cursor()
     cursor.execute("PRAGMA journal_mode=WAL")
     # NORMAL in WAL mode: a power cut may lose the last commits but never

@@ -2,16 +2,45 @@ from datetime import date
 
 from flask import Blueprint
 
-from wine.api.common import parse_body
+from wine.api.common import list_response, page_args, parse_body, parse_query
 from wine.db import get_session
-from wine.schemas.wines import WineCreateIn, WineOut, WineUpdateIn
+from wine.schemas.queries import WineListQuery
+from wine.schemas.wines import WineCreateIn, WineListItemOut, WineOut, WineUpdateIn
 from wine.services import wines as svc
+from wine.services.inventory import WineFilters, search_wines
 
 bp = Blueprint("wines", __name__, url_prefix="/wines")
 
 
 def _out(wine) -> dict:
     return WineOut.dump(svc.wine_detail(wine, date.today()))
+
+
+@bp.get("")
+def list_wines():
+    query = parse_query(WineListQuery)
+    page = page_args()
+    filters = WineFilters(
+        q=query.q,
+        types=query.type,
+        country=query.country,
+        region=query.region,
+        varietal_id=query.varietal_id,
+        storage_unit_id=query.storage_unit_id,
+        vintage_min=query.vintage_min,
+        vintage_max=query.vintage_max,
+        in_stock=query.in_stock,
+        drink_statuses=query.drink_status,
+    )
+    items, total = search_wines(
+        get_session(),
+        filters,
+        sort=query.sort,
+        limit=page.limit,
+        offset=page.offset,
+        today=date.today(),
+    )
+    return list_response([WineListItemOut.dump(i) for i in items], total, page)
 
 
 @bp.post("")
