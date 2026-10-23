@@ -29,6 +29,10 @@ end of task 7.2.
   `git diff task-3.1 task-3.2` shows exactly what one task changed.
 - `pytest` must pass (warnings are errors) and ruff must be clean before a
   task is checked off.
+- **Keep this file current**: any change that adds or alters a decision, a
+  deviation from the plan, a gotcha, an operational step, or the API summary
+  updates `NOTES.md` in the same commit (and the Status table when a task
+  finishes).
 
 ---
 

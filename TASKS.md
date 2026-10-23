@@ -43,6 +43,9 @@ any order once the phase's first task is complete.
   an annotated tag `task-X.Y` on that commit, after checking the box here.
   `git checkout task-X.Y` returns to any finished step; `git diff task-3.1 task-3.2`
   shows exactly what one task changed.
+- **Notes:** update `NOTES.md` in the same commit whenever a change affects
+  what it records (decisions, deviations, gotchas, deploy steps, API summary,
+  status).
 - **Config:** everything from environment variables (`.env` in dev via
   `python-dotenv`); paths default under `DATA_DIR` (`/data` in the container,
   `./data` in dev).
