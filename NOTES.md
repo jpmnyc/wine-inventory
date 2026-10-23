@@ -148,7 +148,7 @@ timestamps ISO UTC with `Z`; state-changing requests without a JSON body send
 
 ### Text & search
 - Unicode end to end; stored and returned exactly as entered (JSON sends
-  "Château", not `â`).
+  "Château", not `"Ch\u00e2teau"`).
 - Search/filter ignore **case and accents** via a `fold()` SQL function
   (NFKD, drop combining marks, casefold) registered on every connection —
   SQLite's `LIKE`/`NOCASE` fold only ASCII.
