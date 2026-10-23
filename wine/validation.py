@@ -33,6 +33,15 @@ def clean_text(
     return cleaned
 
 
+def clean_notes(value: str | None, field: str) -> str | None:
+    """Free text: strip outer whitespace only (keep line breaks). Empty becomes None."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValidationError(field, "must be a string")
+    return value.strip() or None
+
+
 def check_int_range(value: int | None, field: str, lo: int, hi: int) -> int | None:
     if value is None:
         return None

@@ -26,6 +26,7 @@ include = ["wine*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+filterwarnings = ["error"]
 
 [tool.ruff]
 line-length = 100

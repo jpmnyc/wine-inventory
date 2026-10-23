@@ -28,6 +28,16 @@ NAMING_CONVENTION = {
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
+    def validate(self) -> None:
+        """Cross-field/cross-row rules. Override; called before every flush."""
+
+
+@event.listens_for(Session, "before_flush")
+def _validate_before_flush(session: Session, _ctx, _instances) -> None:
+    for obj in session.new | session.dirty:
+        if isinstance(obj, Base) and obj not in session.deleted:
+            obj.validate()
+
 
 def _set_sqlite_pragmas(dbapi_conn, _record) -> None:
     cursor = dbapi_conn.cursor()

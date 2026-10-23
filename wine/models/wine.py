@@ -12,15 +12,20 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
-    event,
     func,
     text,
 )
-from sqlalchemy.orm import Mapped, Session, mapped_column, relationship, validates
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from wine.db import Base
 from wine.models.reference import Varietal
-from wine.validation import ValidationError, check_int_range, clean_text, next_year
+from wine.validation import (
+    ValidationError,
+    check_int_range,
+    clean_notes,
+    clean_text,
+    next_year,
+)
 
 MIN_YEAR = 1800
 MAX_DRINK_YEAR = 2200
@@ -97,6 +102,17 @@ class Wine(Base):
         passive_deletes=True,
         order_by="WineVarietal.position",
     )
+    # passive_deletes="all": deleting a wine that still has lots/tastings is
+    # refused by the DB (RESTRICT) instead of the ORM nulling their wine_id.
+    lots: Mapped[list["BottleLot"]] = relationship(  # noqa: F821
+        back_populates="wine", passive_deletes="all", order_by="BottleLot.id"
+    )
+    tastings: Mapped[list["TastingEvent"]] = relationship(  # noqa: F821
+        back_populates="wine",
+        passive_deletes="all",
+        order_by="(TastingEvent.date.desc(), TastingEvent.id.desc())",
+        overlaps="bottle_lot,tastings",
+    )
 
     @validates("producer")
     def _v_producer(self, key, value):
@@ -115,11 +131,7 @@ class Wine(Base):
 
     @validates("notes")
     def _v_notes(self, key, value):
-        if value is None:
-            return None
-        if not isinstance(value, str):
-            raise ValidationError(key, "must be a string")
-        return value.strip() or None
+        return clean_notes(value, key)
 
     @validates("wine_type")
     def _v_wine_type(self, key, value):
@@ -213,18 +225,10 @@ class WineVarietal(Base):
             raise ValidationError(key, "must be greater than 0 and at most 100")
         return float(value)
 
+    def validate(self) -> None:
+        # Adding/changing one grape must re-check the whole blend.
+        if self.wine is not None:
+            self.wine.validate()
+
     def __repr__(self) -> str:
         return f"<WineVarietal wine={self.wine_id} varietal={self.varietal_id} {self.percentage}%>"
-
-
-@event.listens_for(Session, "before_flush")
-def _validate_wines_before_flush(session: Session, _ctx, _instances) -> None:
-    wines = {obj for obj in session.new | session.dirty if isinstance(obj, Wine)}
-    wines |= {
-        obj.wine
-        for obj in session.new | session.dirty
-        if isinstance(obj, WineVarietal) and obj.wine is not None
-    }
-    for w in wines:
-        if w not in session.deleted:
-            w.validate()

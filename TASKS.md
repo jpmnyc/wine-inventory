@@ -86,10 +86,13 @@ any order once the phase's first task is complete.
   vintage between 1800 and next year.
 - **Done when:** migration applies; tests create a wine with a two-grape blend.
 
-### [ ] 1.3 `bottle_lots` + `tasting_events`
+### [x] 1.3 `bottle_lots` + `tasting_events`
 - Models per design. `quantity >= 0` (CHECK constraint). `purchase_price`
-  stored as integer cents (avoid float money). `rating` stored as an integer
-  of half-stars (0–10) or a validated 0.0–5.0 in 0.5 steps — pick one, document it.
+  stored as integer cents (avoid float money). `rating` stored as integer
+  `rating_half_stars` (0–10); a `rating` hybrid property exposes 0.0–5.0 in
+  0.5 steps for reads, writes, and queries. *(Decided in 1.3.)*
+- A tasting's lot must belong to the same wine: enforced by a composite FK
+  `(bottle_lot_id, wine_id) → bottle_lots(id, wine_id)` plus a pre-flush check.
 - Deleting a wine with lots/tastings: restrict (409), not cascade.
 - **Done when:** migration applies; constraint tests pass (negative quantity rejected).
 
