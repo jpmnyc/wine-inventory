@@ -355,11 +355,17 @@ any order once the phase's first task is complete.
 
 ## Phase 7 — Alerts & settings
 
-### [ ] 7.1 Settings
+### [x] 7.1 Settings
 - `settings` key/value table (alert email, drink-soon horizon in years, alert
   enabled flag). SMTP credentials stay in env, not the DB.
 - `GET /api/v1/settings`, `PATCH /api/v1/settings`.
 - `POST /api/v1/settings/test-email` sends a test message.
+- Settled in 7.1: settings are `alert_email`, `drink_soon_years` (0–10,
+  default 1), `weekly_digest_enabled`, `digest_when_empty`; GET also reports
+  `mail_configured`. The horizon is now live in wine detail, the inventory
+  filter and the dashboard. `wine/mail.py` (built here for test-email; 587 =
+  STARTTLS, 465 = implicit TLS, 20 s timeout). test-email: 400 without an
+  address, 503 `mail_not_configured`, 502 `mail_failed`, 5/minute limit.
 - **Done when:** tests cover read/update and validation (email format).
 
 ### [ ] 7.2 Email sender + weekly digest

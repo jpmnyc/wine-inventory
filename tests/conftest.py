@@ -63,3 +63,59 @@ def session(migrated_app):
 def api(migrated_app, auth_client):
     """Logged-in client against a fully migrated database."""
     return auth_client
+
+
+class FakeSMTP:
+    """Stands in for smtplib.SMTP / SMTP_SSL; records every message sent."""
+
+    sent: list = []
+    fail_with: Exception | None = None
+
+    def __init__(self, host, port, timeout=None, context=None):
+        self.host, self.port = host, port
+        self.tls = False
+        self.logged_in = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def starttls(self, context=None):
+        self.tls = True
+
+    def login(self, user, password):
+        self.logged_in = user
+
+    def send_message(self, msg):
+        if FakeSMTP.fail_with:
+            raise FakeSMTP.fail_with
+        FakeSMTP.sent.append(
+            {
+                "msg": msg,
+                "host": self.host,
+                "port": self.port,
+                "tls": self.tls,
+                "user": self.logged_in,
+            }
+        )
+
+
+@pytest.fixture
+def smtp(app, monkeypatch):
+    """Fake mail server plus SMTP settings on the app."""
+    import smtplib
+
+    FakeSMTP.sent = []
+    FakeSMTP.fail_with = None
+    monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
+    monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSMTP)
+    app.config.update(
+        SMTP_HOST="smtp.example.com",
+        SMTP_PORT=587,
+        SMTP_USERNAME="me@example.com",
+        SMTP_PASSWORD="app-password",
+        SMTP_FROM="Wine Inventory <me@example.com>",
+    )
+    return FakeSMTP

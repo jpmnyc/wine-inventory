@@ -4,12 +4,14 @@ from wine.db import Base
 from wine.models.barcode import BarcodeCache
 from wine.models.inventory import BottleLot, TastingEvent
 from wine.models.reference import StorageUnit, Varietal
+from wine.models.settings import Setting
 from wine.models.wine import Wine, WineType, WineVarietal
 
 __all__ = [
     "BarcodeCache",
     "Base",
     "BottleLot",
+    "Setting",
     "StorageUnit",
     "TastingEvent",
     "Varietal",

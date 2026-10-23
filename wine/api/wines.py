@@ -8,12 +8,17 @@ from wine.schemas.queries import WineListQuery
 from wine.schemas.wines import WineCreateIn, WineListItemOut, WineOut, WineUpdateIn
 from wine.services import wines as svc
 from wine.services.inventory import WineFilters, search_wines
+from wine.services.settings import get_settings
 
 bp = Blueprint("wines", __name__, url_prefix="/wines")
 
 
+def _soon_years() -> int:
+    return get_settings(get_session()).drink_soon_years
+
+
 def _out(wine) -> dict:
-    return WineOut.dump(svc.wine_detail(wine, date.today()))
+    return WineOut.dump(svc.wine_detail(wine, date.today(), _soon_years()))
 
 
 @bp.get("")
@@ -39,6 +44,7 @@ def list_wines():
         limit=page.limit,
         offset=page.offset,
         today=date.today(),
+        soon_years=_soon_years(),
     )
     return list_response([WineListItemOut.dump(i) for i in items], total, page)
 

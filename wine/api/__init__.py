@@ -9,6 +9,7 @@ from wine.api.lots import bp as lots_bp
 from wine.api.ocr import bp as ocr_bp
 from wine.api.photos import bp as photos_bp
 from wine.api.reference import storage_units_bp, varietals_bp
+from wine.api.settings import bp as settings_bp
 from wine.api.tastings import bp as tastings_bp
 from wine.api.wines import bp as wines_bp
 
@@ -27,3 +28,4 @@ api_v1.register_blueprint(photos_bp)
 api_v1.register_blueprint(ocr_bp)
 api_v1.register_blueprint(barcode_bp)
 api_v1.register_blueprint(backup_bp)
+api_v1.register_blueprint(settings_bp)
