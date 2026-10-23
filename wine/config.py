@@ -30,6 +30,9 @@ def load_config() -> dict[str, Any]:
         "SMTP_USERNAME": os.environ.get("SMTP_USERNAME") or None,
         "SMTP_PASSWORD": os.environ.get("SMTP_PASSWORD") or None,
         "SMTP_FROM": os.environ.get("SMTP_FROM") or None,
+        # Fallback recipient for alerts when the DB setting is empty or the DB
+        # itself is unreadable (which is exactly when an alert matters most).
+        "ALERT_EMAIL": os.environ.get("ALERT_EMAIL") or None,
         "JSON_SORT_KEYS": False,
         # Largest request body accepted (photo uploads: 15 MB image + form overhead).
         "MAX_CONTENT_LENGTH": 16 * 1024 * 1024,

@@ -368,12 +368,18 @@ any order once the phase's first task is complete.
   address, 503 `mail_not_configured`, 502 `mail_failed`, 5/minute limit.
 - **Done when:** tests cover read/update and validation (email format).
 
-### [ ] 7.2 Email sender + weekly digest
+### [x] 7.2 Email sender + weekly digest
 - `wine/mail.py`: `smtplib` + STARTTLS on 587; one function used by alerts and
   integrity notifications. Tests use a fake SMTP server (`aiosmtpd` or a mock).
 - `python -m wine.alerts weekly`: drink-soon / past-window digest, plus the
   result of `integrity verify` and any pending integrity alerts. No email if
   nothing to report (configurable).
+- Settled in 7.2: also `python -m wine.alerts send-pending` to email queued
+  alerts right away (run after the startup check and each hourly backup).
+  Disabling the digest never silences integrity problems or queued alerts.
+  Queued alerts are cleared only after a successful send. `ALERT_EMAIL` env is
+  the fallback recipient when no address is set or the DB can't be opened.
+  Exit 0 for sent / nothing to send, 1 otherwise; logs in `logs/alerts.log`.
 - **Done when:** tests assert the digest content for a fixture cellar.
 
 ---
@@ -385,7 +391,8 @@ any order once the phase's first task is complete.
   user, `/data` volume. Entrypoint: `python -m wine.integrity startup` →
   `flask db upgrade` → `gunicorn -w 2 'wine:create_app()'`. (Integrity first,
   decided in 6.2: never migrate a damaged file, and a restored backup may need
-  upgrading.) If startup exits non-zero, serve a static 503 maintenance page
+  upgrading.) Run `python -m wine.alerts send-pending` right after the
+  startup check (non-fatal) so a restore is reported immediately. If startup exits non-zero, serve a static 503 maintenance page
   instead of crash-looping.
 - `HEALTHCHECK` on `/api/v1/health`.
 - **Done when:** `docker build` + `docker run -v ./data:/data` serves health
@@ -404,8 +411,10 @@ any order once the phase's first task is complete.
   - [ ] Create `WineInventory` shared folder **with data checksum enabled**;
     subfolders `data/`, `config/`, `tailscale/`.
   - [ ] Install Container Manager; import the project; set `.env`.
-  - [ ] Task Scheduler (root): hourly `docker exec <app> python -m wine.backup`;
-    weekly `docker exec <app> python -m wine.alerts weekly`.
+  - [ ] Task Scheduler (root): hourly `docker exec <app> sh -c 'python -m
+    wine.backup; python -m wine.alerts send-pending'`; weekly
+    `docker exec <app> python -m wine.alerts weekly`.
+  - [ ] Set `ALERT_EMAIL` in `.env` as the fallback recipient.
   - [ ] Snapshot Replication daily on the share; monthly Data Scrubbing.
   - [ ] Hyper Backup to the off-site destination.
   - [ ] Tailscale ACLs: household users → `wine:443` only.
