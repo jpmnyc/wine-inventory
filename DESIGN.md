@@ -182,7 +182,7 @@ search must not require typing them exactly.
   spelling, accents and capitalization (UTF-8 in SQLite). Only surrounding and
   repeated whitespace is normalized.
 - **Returned as entered:** API responses send the characters themselves
-  (`"Château"`, not `"Château"`).
+  (`"Château"`, not `"Ch\u00e2teau"`).
 - **Search ignores case and accents:** "chateau", "CHATEAU" and "Château"
   all find "Château Montrose"; "lopez" finds "López". Applies to inventory
   search (`q`), country/region filters, and the varietal and storage-unit
