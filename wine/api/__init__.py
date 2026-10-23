@@ -1,6 +1,7 @@
 from flask import Blueprint
 
 from wine.api.auth import bp as auth_bp
+from wine.api.backup import bp as backup_bp
 from wine.api.barcode import bp as barcode_bp
 from wine.api.dashboard import bp as dashboard_bp
 from wine.api.health import bp as health_bp
@@ -25,3 +26,4 @@ api_v1.register_blueprint(dashboard_bp)
 api_v1.register_blueprint(photos_bp)
 api_v1.register_blueprint(ocr_bp)
 api_v1.register_blueprint(barcode_bp)
+api_v1.register_blueprint(backup_bp)

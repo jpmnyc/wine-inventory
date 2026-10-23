@@ -340,9 +340,15 @@ any order once the phase's first task is complete.
   problems.
 - **Done when:** a test flips a byte in a backup and the report flags it.
 
-### [ ] 6.4 Download backup endpoint
+### [x] 6.4 Download backup endpoint
 - `GET /api/v1/backup/download` → streams a zip of a fresh, integrity-checked
   DB copy + `uploads/` + `manifest.json`.
+- Settled in 6.4: a *fresh* copy (not the last hourly backup), so it includes
+  the latest changes; built in a temp file (not memory), JPEGs stored
+  uncompressed, `Cache-Control: no-store`, `wine-backup-<UTC time>.zip`.
+  Integrity failure → 503 `backup_failed`. Zip layout mirrors DATA_DIR
+  (`wine.db`, `uploads/…`, `backups/manifest.json`) so it can be unpacked
+  straight into a data folder.
 - **Done when:** test unzips the response and opens the DB.
 
 ---
