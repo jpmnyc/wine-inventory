@@ -282,12 +282,20 @@ any order once the phase's first task is complete.
   corrected; otherwise most frequent, ties → most recent.
 - **Done when:** vintage-guess unit tests pass; OCR test passes on a fixture label.
 
-### [ ] 5.3 Barcode lookup
+### [x] 5.3 Barcode lookup
 - `GET /api/v1/barcode/<upc>` → `{"found": bool, "producer"?, "name"?, "raw": {...}}`.
 - Validate UPC/EAN check digit before calling out. Provider behind a small
   interface (start with UPCitemdb's free trial endpoint); 5 s timeout; cache
   results (hits and misses) in a `barcode_cache` table to save the free quota.
 - If a wine in the DB already has this barcode, return it first (`existing_wine_id`).
+- Settled in 5.3: accepts EAN-8 / UPC-A / EAN-13 / GTIN-14 (spaces and
+  hyphens ignored), normalized to a 14-digit GTIN; the cache and the cellar
+  match treat UPC-A and its EAN-13 form as the same product. Cellar matches
+  return `existing_wines` (every vintage sharing the code) and skip the
+  provider. Cache TTL: hits 180 days, misses 30; provider failures (network,
+  429, error codes) aren't cached → 503 `barcode_lookup_unavailable`.
+  Response: `gtin, existing_wines, found, producer, name, source
+  (cellar|cache|upcitemdb), raw`. Stdlib `urllib`, no new dependency.
 - **Done when:** tests use a mocked provider; check-digit tests pass.
 
 ---
