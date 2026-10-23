@@ -25,7 +25,9 @@ any order once the phase's first task is complete.
   migrations/
   tests/
   ```
-- **API shape:** all routes under `/api/v1`. JSON in/out. Errors always
+- **API shape:** all routes under `/api/v1`. JSON in/out. State-changing
+  requests without a JSON body (uploads, body-less DELETE) send
+  `X-Requested-With: XMLHttpRequest` (CSRF check, task 2.2). Errors always
   `{"error": {"code": "...", "message": "...", "details": {...}}}` with a
   proper status (400 validation, 401 auth, 404 missing, 409 conflict).
   List endpoints take `limit` (default 50, max 200) and `offset`, and return
@@ -115,13 +117,19 @@ any order once the phase's first task is complete.
   logs out every device.
 - **Done when:** tests show 401 without login, 200 after, 401 after logout.
 
-### [ ] 2.2 Rate limiting + CSRF
-- Flask-Limiter on login: e.g. 5/minute and 20/hour per IP (memory storage is
-  fine — single process per worker is acceptable here).
+### [x] 2.2 Rate limiting + CSRF
+- Flask-Limiter on login: 5/minute and 20/hour per client IP, counting
+  **failed** attempts only (a correct password never uses up the budget, but is
+  refused while the limit is hit). Memory storage, per gunicorn worker.
+- Client IP: `PROXY_FIX_X_FOR` (default 0) sets how many proxies'
+  `X-Forwarded-For` to trust. Must be `1` behind Tailscale serve (task 8.2),
+  otherwise every client looks like `127.0.0.1` and shares one limit.
 - CSRF for the JSON API: reject state-changing requests (`POST/PUT/PATCH/DELETE`)
   unless `Content-Type: application/json` or a custom `X-Requested-With`
   header is present (multipart uploads must send the header). Combined with
-  `SameSite=Lax`, this blocks cross-site form posts.
+  `SameSite=Lax`, this blocks cross-site form posts. Body-less `DELETE`s and
+  `POST`s (e.g. logout) must send the header too. Skipped for unknown
+  routes/methods so 404/405 come through unchanged.
 - **Done when:** tests show the 6th rapid login gets 429, and a form-encoded
   POST without the header gets 403.
 
@@ -298,7 +306,7 @@ any order once the phase's first task is complete.
 - `compose.yaml`: `tailscale` service (`TS_AUTHKEY`, `TS_HOSTNAME=wine`,
   `TS_USERSPACE=true`, `TS_SERVE_CONFIG` → HTTPS 443 → app :8000, state bind
   mount) and `app` with `network_mode: service:tailscale`. `env_file` points
-  to the config folder.
+  to the config folder. Set `PROXY_FIX_X_FOR=1` (Tailscale serve is one proxy hop).
 - **Done when:** on a dev machine, `https://wine.<tailnet>.ts.net/api/v1/health`
   responds from another tailnet device.
 

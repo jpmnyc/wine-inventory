@@ -6,6 +6,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from wine.auth import public
 
 PRIVATE = "/api/v1/_test/private"
+XHR = {"X-Requested-With": "XMLHttpRequest"}
 EXPECTED_PUBLIC_ENDPOINTS = {
     "api_v1.health.health",
     "api_v1.auth.login",
@@ -44,7 +45,7 @@ def test_login_then_access_then_logout(client, login):
     assert client.get(PRIVATE).status_code == 200
     assert client.get("/api/v1/auth/me").get_json() == {"authenticated": True}
 
-    assert client.post("/api/v1/auth/logout").status_code == 200
+    assert client.post("/api/v1/auth/logout", headers=XHR).status_code == 200
     assert client.get(PRIVATE).status_code == 401
     assert client.get("/api/v1/auth/me").get_json() == {"authenticated": False}
 
@@ -58,7 +59,10 @@ def test_wrong_password(client, login):
 
 @pytest.mark.parametrize("body", [None, {}, {"password": ""}, {"password": 123}, ["x"]])
 def test_login_requires_password_field(client, body):
-    resp = client.post("/api/v1/auth/login", json=body)
+    if body is None:  # no body at all: the header satisfies the CSRF check
+        resp = client.post("/api/v1/auth/login", headers=XHR)
+    else:
+        resp = client.post("/api/v1/auth/login", json=body)
     assert resp.status_code == 400
     assert resp.get_json()["error"]["details"] == {"field": "password"}
 
@@ -113,7 +117,7 @@ def test_every_other_api_endpoint_requires_login(app, client, login):
             continue
         method = next(m for m in rule.methods if m not in {"HEAD", "OPTIONS"})
         url = rule.rule.replace("<", "").replace(">", "")  # crude: fills path params with names
-        resp = client.open(url, method=method)
+        resp = client.open(url, method=method, headers=XHR)
         assert resp.status_code in {401, 404}, f"{method} {rule.rule} -> {resp.status_code}"
 
 

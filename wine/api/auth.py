@@ -2,12 +2,14 @@ from flask import Blueprint, request
 
 from wine.auth import is_authenticated, log_in, log_out, public
 from wine.errors import APIError
+from wine.security import login_rate_limit
 
 bp = Blueprint("auth", __name__, url_prefix="/auth")
 
 
 @bp.post("/login")
 @public
+@login_rate_limit
 def login():
     body = request.get_json(silent=True)
     password = body.get("password") if isinstance(body, dict) else None

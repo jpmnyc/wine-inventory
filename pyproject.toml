@@ -12,6 +12,7 @@ dependencies = [
     "python-dotenv>=1.0",
     "sqlalchemy>=2.0,<3",
     "alembic>=1.13",
+    "flask-limiter>=3.5",
 ]
 
 [project.optional-dependencies]

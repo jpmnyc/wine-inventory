@@ -22,11 +22,12 @@ def create_app(config_overrides: dict[str, Any] | None = None) -> Flask:
     app.json.sort_keys = app.config["JSON_SORT_KEYS"]
     register_error_handlers(app)
 
-    from wine import auth, db
+    from wine import auth, db, security
     from wine.cli import register_cli
     from wine.migrate import db_cli
 
     db.init_app(app)
+    security.init_app(app)  # CSRF check runs before the login check
     auth.init_app(app)
     app.cli.add_command(db_cli)
     register_cli(app)

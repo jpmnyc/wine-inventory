@@ -4,6 +4,7 @@ from werkzeug.security import generate_password_hash
 from wine import create_app
 from wine.db import get_session
 from wine.migrate import upgrade
+from wine.security import limiter
 
 TEST_PASSWORD = "correct-horse-battery"
 # Hashed once per run; cheap pbkdf2 settings keep tests fast (production uses scrypt).
@@ -15,6 +16,8 @@ def app(tmp_path):
     app = create_app(
         {"TESTING": True, "DATA_DIR": tmp_path, "APP_PASSWORD_HASH": TEST_PASSWORD_HASH}
     )
+    with app.app_context():
+        limiter.reset()  # the limiter's memory storage is shared across test apps
     yield app
 
 
