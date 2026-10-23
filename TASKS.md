@@ -331,9 +331,13 @@ any order once the phase's first task is complete.
   command restores the latest good backup; a second test with all backups bad
   exits non-zero.
 
-### [ ] 6.3 Weekly verification
+### [x] 6.3 Weekly verification
 - `python -m wine.integrity verify`: re-hash all backups and photos against the
   manifest, `integrity_check` the newest backup, return a report object.
+- Settled in 6.3: also `quick_check`s the live DB and confirms every photo the
+  DB references exists; backups on disk but not in the manifest are warnings.
+  `VerifyReport.to_text()` is what the weekly email will include. Exit 1 on
+  problems.
 - **Done when:** a test flips a byte in a backup and the report flags it.
 
 ### [ ] 6.4 Download backup endpoint

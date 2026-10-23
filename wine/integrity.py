@@ -1,5 +1,10 @@
 """Database integrity checks: `python -m wine.integrity startup|verify`.
 
+verify (weekly, with the alert digest): re-hash every backup and photo against
+the manifest, integrity_check the newest backup, quick_check the live DB, and
+confirm every photo the DB references exists. Catches bit rot in backups
+before they're needed.
+
 startup (container entrypoint, before migrations and gunicorn):
   quick_check the live DB. If it's damaged — or missing while backups exist —
   move the bad files aside (never delete), restore the newest backup whose
@@ -13,7 +18,7 @@ import os
 import shutil
 import sqlite3
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
@@ -143,6 +148,99 @@ def run_startup(data_dir: Path, now: datetime | None = None) -> StartupResult:
     return StartupResult("restored", problem, restored_from=entry["file"])
 
 
+@dataclass
+class VerifyReport:
+    problems: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    backups_checked: int = 0
+    photos_checked: int = 0
+
+    @property
+    def ok(self) -> bool:
+        return not self.problems
+
+    def to_text(self) -> str:
+        lines = [
+            f"Integrity check: {'OK' if self.ok else 'PROBLEMS FOUND'} "
+            f"({self.backups_checked} backups, {self.photos_checked} photos checked)"
+        ]
+        lines += [f"  PROBLEM: {p}" for p in self.problems]
+        lines += [f"  warning: {w}" for w in self.warnings]
+        return "\n".join(lines)
+
+
+def _referenced_photos(db: Path) -> set[str]:
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=30)
+    try:
+        rows = conn.execute(
+            "SELECT label_photo_path FROM wines WHERE label_photo_path IS NOT NULL "
+            "UNION SELECT photo_path FROM tasting_events WHERE photo_path IS NOT NULL"
+        ).fetchall()
+    finally:
+        conn.close()
+    return {Path(r[0]).name for r in rows}
+
+
+def run_verify(data_dir: Path) -> VerifyReport:
+    from wine.services.photos import uploads_dir
+
+    data_dir = Path(data_dir)
+    log = file_logger(data_dir, "integrity")
+    report = VerifyReport()
+    try:
+        manifest = load_manifest(data_dir)
+    except (OSError, ValueError) as exc:
+        report.problems.append(f"backup manifest unreadable: {exc}")
+        manifest = {"backups": [], "photos": {}}
+
+    folder = backups_dir(data_dir)
+    entries = sorted(manifest.get("backups", []), key=lambda e: e["created_at"])
+    if not entries:
+        report.warnings.append("no backups recorded yet")
+    for entry in entries:
+        path = folder / entry["file"]
+        report.backups_checked += 1
+        if not path.exists():
+            report.problems.append(f"backup {entry['file']} is missing")
+        elif sha256_file(path) != entry["sha256"]:
+            report.problems.append(f"backup {entry['file']} has changed on disk (bit rot?)")
+    if entries:
+        newest = folder / entries[-1]["file"]
+        if newest.exists():
+            check = integrity_check(newest)
+            if check != "ok":
+                report.problems.append(
+                    f"newest backup {newest.name} fails integrity_check: {check}"
+                )
+    listed = {e["file"] for e in entries}
+    for stray in sorted(p.name for p in folder.glob("wine-*.db") if p.name not in listed):
+        report.warnings.append(f"backup {stray} is not in the manifest")
+
+    photos_dir = uploads_dir(data_dir)
+    for name, info in sorted(manifest.get("photos", {}).items()):
+        report.photos_checked += 1
+        path = photos_dir / name
+        if not path.exists():
+            report.problems.append(f"photo {name} is missing")
+        elif sha256_file(path) != info["sha256"]:
+            report.problems.append(f"photo {name} has changed on disk")
+
+    db = db_path(data_dir)
+    if db.exists():
+        check = check_live_database(db)
+        if check != "ok":
+            report.problems.append(f"live database fails quick_check: {check}")
+        else:
+            for name in sorted(_referenced_photos(db)):
+                if not (photos_dir / name).exists():
+                    report.problems.append(
+                        f"photo {name} is referenced by the database but missing"
+                    )
+
+    (log.info if report.ok else log.error)("verify: %s", report.to_text().replace("\n", " | "))
+    return report
+
+
 def main(argv: list[str]) -> int:
     command = argv[1] if len(argv) > 1 else ""
     data_dir = data_dir_from_env()
@@ -152,7 +250,11 @@ def main(argv: list[str]) -> int:
             f"integrity startup: {result.status}" + (f" — {result.detail}" if result.detail else "")
         )
         return 0 if result.status in ("ok", "fresh", "restored") else 1
-    print("usage: python -m wine.integrity startup", file=sys.stderr)
+    if command == "verify":
+        report = run_verify(data_dir)
+        print(report.to_text())
+        return 0 if report.ok else 1
+    print("usage: python -m wine.integrity startup|verify", file=sys.stderr)
     return 2
 
 
