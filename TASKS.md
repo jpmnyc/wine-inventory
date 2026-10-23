@@ -249,7 +249,7 @@ any order once the phase's first task is complete.
 
 ## Phase 5 — Photos & data-entry helpers
 
-### [ ] 5.1 Photo upload & serving
+### [x] 5.1 Photo upload & serving
 - `POST /api/v1/wines/<id>/label-photo` and
   `POST /api/v1/tastings/<id>/photo` (multipart, `X-Requested-With` header).
 - Validate with Pillow (JPEG/PNG/HEIC→JPEG if feasible, max 15 MB input),
@@ -257,6 +257,13 @@ any order once the phase's first task is complete.
   the client-side resize). Save as `uploads/<uuid>.jpg`; store the relative path.
 - `GET /api/v1/photos/<filename>` (login required, path-traversal safe).
 - Replacing/deleting a photo deletes the old file.
+- Settled in 5.1: form field `photo`; accepts JPEG/PNG/HEIC/WebP (pillow-heif);
+  EXIF rotation applied before stripping; >50 MP refused (decompression
+  bombs); `MAX_CONTENT_LENGTH` 16 MB → 413. `DELETE` on both photo URLs.
+  Responses expose `label_photo_url` / `photo_url`, never the file path.
+  New file written before the DB commit and removed if it fails; old file
+  removed after. Deleting a wine or tasting deletes its photo file. Photos
+  served with `immutable` caching; all responses get `nosniff`.
 - **Done when:** tests upload a fixture image, fetch it, and reject a
   non-image and a `../` path.
 

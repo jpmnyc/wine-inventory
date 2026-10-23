@@ -31,6 +31,8 @@ def load_config() -> dict[str, Any]:
         "SMTP_PASSWORD": os.environ.get("SMTP_PASSWORD") or None,
         "SMTP_FROM": os.environ.get("SMTP_FROM") or None,
         "JSON_SORT_KEYS": False,
+        # Largest request body accepted (photo uploads: 15 MB image + form overhead).
+        "MAX_CONTENT_LENGTH": 16 * 1024 * 1024,
         # Session cookie. Secure is on by default (the app is served over HTTPS
         # via Tailscale); set SESSION_COOKIE_SECURE=false for plain-http local dev.
         "SESSION_COOKIE_NAME": "wine_session",

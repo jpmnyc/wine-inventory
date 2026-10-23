@@ -54,6 +54,7 @@ def test_log_with_explicit_lot_decrements(api, session, cellar):
         "rating": 4.5,
         "notes": "Great",
         "bottle_lot_id": cellar["lot_a1"],
+        "photo_url": None,
         "bottle_lot": {"id": cellar["lot_a1"], "quantity": 2},
     }
     assert qty(session, cellar["lot_a1"]) == 2

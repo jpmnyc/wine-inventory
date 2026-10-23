@@ -1,6 +1,7 @@
 """Logging tastings. Consuming a bottle and recording the tasting are one transaction."""
 
 from datetime import date, timedelta
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import select
@@ -9,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from wine.exceptions import ConflictError, NotFoundError
 from wine.models import BottleLot, TastingEvent, Wine
+from wine.services.photos import delete_photo_file
 from wine.validation import ValidationError
 
 EDITABLE_FIELDS = frozenset({"date", "rating", "notes"})
@@ -129,14 +131,22 @@ def update_tasting(session: Session, tasting_id: int, fields: dict[str, Any]) ->
     return tasting
 
 
-def delete_tasting(session: Session, tasting_id: int) -> BottleLot | None:
-    """Remove a tasting and put its bottle back in its lot. Returns that lot, if any."""
+def delete_tasting(
+    session: Session, tasting_id: int, data_dir: Path | None = None
+) -> BottleLot | None:
+    """Remove a tasting and put its bottle back in its lot. Returns that lot, if any.
+
+    Its photo file is deleted too when data_dir is given.
+    """
     tasting = _get_tasting(session, tasting_id)
+    photo = tasting.photo_path
     lot = session.get(BottleLot, tasting.bottle_lot_id) if tasting.bottle_lot_id else None
     if lot is not None:
         lot.quantity = BottleLot.quantity + 1
     session.delete(tasting)
     session.commit()
+    if data_dir is not None:
+        delete_photo_file(data_dir, photo)
     if lot is not None:
         session.refresh(lot)
     return lot

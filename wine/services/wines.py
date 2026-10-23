@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from datetime import date
+from pathlib import Path
 from typing import Any, Protocol
 
 from sqlalchemy import func, select
@@ -10,6 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 from wine.exceptions import ConflictError, NotFoundError
 from wine.models import BottleLot, TastingEvent, Varietal, Wine, WineVarietal
 from wine.services.drink_window import DEFAULT_SOON_YEARS, drink_status
+from wine.services.photos import delete_photo_file, photo_url
 from wine.validation import ValidationError
 
 # Fields a client may set directly. Photos (task 5.1) have their own endpoints.
@@ -102,7 +104,8 @@ def update_wine(
     return _load(session, wine_id)
 
 
-def delete_wine(session: Session, wine_id: int) -> None:
+def delete_wine(session: Session, wine_id: int, data_dir: Path | None = None) -> None:
+    """Delete a wine with no history; its label photo file goes too (if data_dir given)."""
     wine = _load(session, wine_id)
     lots = session.scalar(select(func.count()).where(BottleLot.wine_id == wine_id)) or 0
     tastings = session.scalar(select(func.count()).where(TastingEvent.wine_id == wine_id)) or 0
@@ -112,8 +115,11 @@ def delete_wine(session: Session, wine_id: int) -> None:
             "Delete those first, or keep the wine for its history.",
             {"lot_count": lots, "tasting_count": tastings},
         )
+    photo = wine.label_photo_path
     session.delete(wine)
     session.commit()
+    if data_dir is not None:
+        delete_photo_file(data_dir, photo)
 
 
 def wine_detail(wine: Wine, today: date, soon_years: int = DEFAULT_SOON_YEARS) -> dict[str, Any]:
@@ -132,7 +138,18 @@ def wine_detail(wine: Wine, today: date, soon_years: int = DEFAULT_SOON_YEARS) -
             {"varietal_id": wv.varietal_id, "name": wv.varietal.name, "percentage": wv.percentage}
             for wv in wine.varietals
         ],
+        label_photo_url=photo_url(wine.label_photo_path),
         lots=wine.lots,
-        tastings=wine.tastings,
+        tastings=[
+            {
+                "id": t.id,
+                "date": t.date,
+                "rating": t.rating,
+                "notes": t.notes,
+                "bottle_lot_id": t.bottle_lot_id,
+                "photo_url": photo_url(t.photo_path),
+            }
+            for t in wine.tastings
+        ],
     )
     return data

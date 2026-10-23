@@ -59,3 +59,9 @@ def init_app(app: Flask) -> None:
 
     limiter.init_app(app)
     app.before_request(_check_csrf)
+
+    @app.after_request
+    def _security_headers(response):
+        # Browsers must not "sniff" a served file into something executable.
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        return response

@@ -66,6 +66,7 @@ class TastingOut(ResponseModel):
     rating: float | None
     notes: str | None
     bottle_lot_id: int | None
+    photo_url: str | None = None
 
 
 class WineOut(ResponseModel):
@@ -83,6 +84,7 @@ class WineOut(ResponseModel):
     drink_status: str
     barcode: str | None
     notes: str | None
+    label_photo_url: str | None
     bottles_on_hand: int
     varietals: list[BlendItemOut]
     lots: list[LotOut]

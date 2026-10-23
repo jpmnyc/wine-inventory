@@ -1,6 +1,6 @@
 from datetime import date
 
-from flask import Blueprint
+from flask import Blueprint, current_app
 
 from wine.api.common import list_response, page_args, parse_body, parse_query
 from wine.db import get_session
@@ -69,5 +69,5 @@ def update_wine(wine_id: int):
 
 @bp.delete("/<int:wine_id>")
 def delete_wine(wine_id: int):
-    svc.delete_wine(get_session(), wine_id)
+    svc.delete_wine(get_session(), wine_id, current_app.config["DATA_DIR"])
     return "", 204

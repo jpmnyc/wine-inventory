@@ -1,10 +1,11 @@
-from flask import Blueprint
+from flask import Blueprint, current_app
 
 from wine.api.common import parse_body
 from wine.db import get_session
 from wine.models import BottleLot, TastingEvent
 from wine.schemas.tastings import LotQuantityOut, TastingCreateIn, TastingDetailOut, TastingUpdateIn
 from wine.services import tastings as svc
+from wine.services.photos import photo_url
 
 bp = Blueprint("tastings", __name__)
 
@@ -20,6 +21,7 @@ def _out(tasting: TastingEvent) -> dict:
             "rating": tasting.rating,
             "notes": tasting.notes,
             "bottle_lot_id": tasting.bottle_lot_id,
+            "photo_url": photo_url(tasting.photo_path),
             "bottle_lot": lot,
         }
     )
@@ -54,6 +56,6 @@ def update_tasting(tasting_id: int):
 
 @bp.delete("/tastings/<int:tasting_id>")
 def delete_tasting(tasting_id: int):
-    lot = svc.delete_tasting(get_session(), tasting_id)
+    lot = svc.delete_tasting(get_session(), tasting_id, current_app.config["DATA_DIR"])
     # 200 with the restored lot so the client can update its bottle count.
     return {"bottle_lot": LotQuantityOut.dump(lot) if lot else None}
