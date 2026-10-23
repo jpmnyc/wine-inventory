@@ -15,11 +15,11 @@ end of task 7.2.
 
 | | |
 |---|---|
-| Done | Tasks **0.1 – 8.1** (backend, JSON API, Docker image). 4.2 was folded into 3.2. |
-| Remaining | **8.2** Compose + Tailscale sidecar, **8.3** deploy to the DS225+; then the UI phase. |
+| Done | Tasks **0.1 – 8.2** (backend, JSON API, Docker image, Compose + Tailscale). 4.2 was folded into 3.2. |
+| Remaining | **8.3** deploy to the DS225+; then the UI phase. |
 | Tests | 517 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
 | Repo | Private GitHub repo `jpmnyc/wine-inventory`, branch `main`. |
-| Tags | One annotated tag per task: `task-0.1` … `task-8.1` (no `task-4.2`; see 3.2). |
+| Tags | One annotated tag per task: `task-0.1` … `task-8.2` (no `task-4.2`; see 3.2). |
 | Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings. |
 
 ### Working agreements
@@ -303,6 +303,10 @@ Things that cost time or would have bitten in production — worth remembering.
   `auth_misconfigured`.
 - **Arbitrary container uid has no home dir** (8.1): gunicorn 26 tried to create
   `/.gunicorn`. The image sets `HOME=/tmp`.
+- **Tailscale's container gives an interactive login only 60 seconds** (8.2),
+  then exits and restarts with a *new* link — approving the old one does
+  nothing. Use an auth key (`TS_AUTHKEY`). Also: HTTPS Certificates must be
+  enabled in the tailnet's DNS settings or `*.ts.net` HTTPS can't work.
 - **Pillow's built-in font has no accented glyphs** — an OCR check that read
   "CHXTEAU" was the test image, not Tesseract. Use a real TTF for such tests.
 
@@ -326,13 +330,23 @@ Things that cost time or would have bitten in production — worth remembering.
   4. `python -m wine.alerts send-pending` (non-fatal)
   5. `gunicorn` on `$BIND` (default `0.0.0.0:8000`), `$WEB_WORKERS` (2),
      90 s timeout (OCR can take 30 s).
+- **Compose + Tailscale (done, 8.2)**: `deploy/compose.yaml`. Compose
+  variables in `deploy/.env` (`WINE_ROOT`, `PUID`/`PGID`, `TS_AUTHKEY`,
+  `TS_HOSTNAME`); app settings in `${WINE_ROOT}/config/.env`. Run from
+  `deploy/`: `docker compose up -d --build`. Tested on the Mac with
+  `WINE_ROOT=./local` (git-ignored) — that created a **`wine` machine** on the
+  tailnet: before deploying to the NAS, `docker compose down` here and delete
+  that machine (and `deploy/local/tailscale/`) so the NAS can take the name.
+  The local test uses a throwaway password; the NAS gets a real one.
 - **Env** (`/volume1/WineInventory/config/.env`): `SECRET_KEY`,
   `APP_PASSWORD_HASH='…'` (keep the single quotes — the hash contains `$`),
   `DATA_DIR=/data`, `SESSION_COOKIE_SECURE=true`, **`PROXY_FIX_X_FOR=1`**,
   `SMTP_*`, **`ALERT_EMAIL`**.
-- **Tailscale sidecar**: `TS_USERSPACE=true`, `TS_SERVE_CONFIG` for HTTPS 443
-  → app :8000 (HTTPS is required for camera access in the barcode scanner),
-  state in a bind mount; ACLs so shared users reach only `wine:443`.
+- **Tailscale sidecar**: `TS_USERSPACE=true`, `TS_SERVE_CONFIG`
+  (`deploy/tailscale-serve.json`) for HTTPS 443 → `127.0.0.1:8000` (HTTPS is
+  required for camera access in the barcode scanner), state in a bind mount,
+  `TS_AUTH_ONCE=true`. Still to do in 8.3: ACLs so shared users reach only
+  `wine:443`; optionally tag the node (`TS_EXTRA_ARGS=--advertise-tags=…`).
 - **DSM Task Scheduler (root)**:
   - hourly: `docker exec <app> sh -c 'python -m wine.backup; python -m wine.alerts send-pending'`
   - weekly: `docker exec <app> python -m wine.alerts weekly`

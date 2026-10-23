@@ -410,11 +410,20 @@ any order once the phase's first task is complete.
 - **Done when:** `docker build` + `docker run -v ./data:/data` serves health
   locally and survives a restart with data intact.
 
-### [ ] 8.2 Compose project with Tailscale sidecar
+### [x] 8.2 Compose project with Tailscale sidecar
 - `compose.yaml`: `tailscale` service (`TS_AUTHKEY`, `TS_HOSTNAME=wine`,
   `TS_USERSPACE=true`, `TS_SERVE_CONFIG` → HTTPS 443 → app :8000, state bind
   mount) and `app` with `network_mode: service:tailscale`. `env_file` points
   to the config folder. Set `PROXY_FIX_X_FOR=1` (Tailscale serve is one proxy hop).
+- Settled in 8.2: files in `deploy/` (`compose.yaml`, `tailscale-serve.json`,
+  `.env.example` for compose variables: `WINE_ROOT`, `PUID`/`PGID`,
+  `TS_AUTHKEY`, `TS_HOSTNAME`). App binds `127.0.0.1:8000` inside the shared
+  namespace — reachable only via Tailscale serve. `TS_AUTH_ONCE=true`. An auth
+  key is effectively required (interactive login link times out after 60 s).
+  Tailnet prerequisites: MagicDNS + HTTPS Certificates enabled. Verified from
+  the Mac: valid Let's Encrypt cert for `wine.<tailnet>.ts.net`, login with a
+  `Secure` cookie, app sees the real client tailnet IP, not reachable from the
+  host/LAN.
 - **Done when:** on a dev machine, `https://wine.<tailnet>.ts.net/api/v1/health`
   responds from another tailnet device.
 
