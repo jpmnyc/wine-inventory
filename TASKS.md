@@ -302,11 +302,17 @@ any order once the phase's first task is complete.
 
 ## Phase 6 — Backup & integrity (see DESIGN.md "Backup & Integrity")
 
-### [ ] 6.1 Backup command
+### [x] 6.1 Backup command
 - `python -m wine.backup`: skip-if-unchanged, online backup API copy,
   `integrity_check` on the copy, SHA-256, append to `manifest.json`
   (write via temp file + atomic rename), hash new/changed photos, prune
   48 hourly / 30 daily / 12 monthly.
+- Settled in 6.1: "unchanged" = same **content fingerprint** (hash of schema +
+  every row) as the last backup — byte comparison doesn't work because SQLite
+  header counters differ between copies. Copies are converted to a single
+  self-contained file (no `-wal`). Problems are queued in
+  `logs/pending-alerts.jsonl` (not the DB, which may be what's broken) for the
+  alerts job to email (7.2). Logs in `logs/backup.log`. Exit code 1 on failure.
 - **Done when:** tests cover skip-if-unchanged, retention pruning with fake
   timestamps, and that a corrupted copy is rejected (simulate by patching the check).
 
