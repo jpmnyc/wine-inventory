@@ -52,8 +52,8 @@ def photo_url(rel_path: str | None) -> str | None:
     return f"/api/v1/photos/{Path(rel_path).name}"
 
 
-def normalize_image(stream: BinaryIO) -> bytes:
-    """Decode an upload and return a clean JPEG, or raise ValidationError('photo')."""
+def load_image(stream: BinaryIO) -> Image.Image:
+    """Decode and validate an upload: upright RGB image, or ValidationError('photo')."""
     data = stream.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise ValidationError("photo", "must be 15 MB or smaller")
@@ -83,8 +83,13 @@ def normalize_image(stream: BinaryIO) -> bytes:
         img = background
     elif img.mode != "RGB":
         img = img.convert("RGB")
-    img.thumbnail((MAX_EDGE, MAX_EDGE), Image.Resampling.LANCZOS)  # only ever shrinks
+    return img
 
+
+def normalize_image(stream: BinaryIO) -> bytes:
+    """Decode an upload and return a clean JPEG, or raise ValidationError('photo')."""
+    img = load_image(stream)
+    img.thumbnail((MAX_EDGE, MAX_EDGE), Image.Resampling.LANCZOS)  # only ever shrinks
     out = io.BytesIO()
     # No exif= argument: the saved file carries no metadata.
     img.save(out, "JPEG", quality=JPEG_QUALITY, optimize=True, progressive=True)

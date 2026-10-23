@@ -267,12 +267,19 @@ any order once the phase's first task is complete.
 - **Done when:** tests upload a fixture image, fetch it, and reject a
   non-image and a `../` path.
 
-### [ ] 5.2 Label OCR
+### [x] 5.2 Label OCR
 - `POST /api/v1/ocr/label` (multipart image) → `{"text": "...", "vintage_guess": 2018|null}`.
 - `pytesseract` with light preprocessing (grayscale, autocontrast); vintage
   regex: 4-digit years 1900–next year, prefer the one nearest a "vintage"
   keyword, else the most plausible.
 - Skip OCR tests automatically if the `tesseract` binary isn't installed.
+- Settled in 5.2: same `photo` multipart field and validation as 5.1 (shared
+  `load_image()`); nothing is stored. Grayscale + autocontrast, resized into
+  1000–2500 px, `--psm 11` (sparse text), 30 s timeout. Missing Tesseract or
+  timeout → 503 `ocr_unavailable`. Vintage guess: year after a vintage word in
+  several languages (millésime, cosecha, vendemmia, jahrgang…) wins; founding
+  years ("Since 1985", "Est. 1952") ignored; common OCR digit slips (O→0, l→1)
+  corrected; otherwise most frequent, ties → most recent.
 - **Done when:** vintage-guess unit tests pass; OCR test passes on a fixture label.
 
 ### [ ] 5.3 Barcode lookup

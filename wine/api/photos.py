@@ -15,6 +15,7 @@ FIELD = "photo"
 
 
 def _upload():
+    """The uploaded file's stream from the 'photo' form field (also used by OCR)."""
     file = request.files.get(FIELD)
     if file is None or not file.filename:
         raise validation_failed({FIELD: "attach an image file in the 'photo' form field"})
