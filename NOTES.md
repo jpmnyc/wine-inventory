@@ -1,0 +1,328 @@
+# Wine Inventory — Development Notes
+
+A record of how the backend was built: the decisions made along the way, why,
+what changed from the original plan, and what bit us. Written 2026-10-22 at the
+end of task 7.2.
+
+- `DESIGN.md` — what the app is and how it's hosted (the "what").
+- `TASKS.md` — the incremental task list, with a "Settled in X.Y" note on each
+  finished task (the "plan", kept current).
+- **This file** — the "why", the gotchas, and the hand-off for what's next.
+
+---
+
+## 1. Status
+
+| | |
+|---|---|
+| Done | Tasks **0.1 – 7.2** (backend + JSON API). 4.2 was folded into 3.2. |
+| Remaining | **8.1** Docker image, **8.2** Compose + Tailscale sidecar, **8.3** deploy to the DS225+; then the UI phase. |
+| Tests | 501 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
+| Repo | Private GitHub repo `jpmnyc/wine-inventory`, branch `main`. |
+| Tags | One annotated tag per task: `task-0.1` … `task-7.2` (no `task-4.2`; see 3.2). |
+| Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings. |
+
+### Working agreements
+- Each task ends with: box checked in `TASKS.md` → one commit (`Task X.Y: …`)
+  → annotated tag `task-X.Y` → push commit and tag.
+- `git checkout task-X.Y` returns to any finished step;
+  `git diff task-3.1 task-3.2` shows exactly what one task changed.
+- `pytest` must pass (warnings are errors) and ruff must be clean before a
+  task is checked off.
+
+---
+
+## 2. How hosting ended up on the Synology
+
+1. Original design: Flask + SQLite on an always-on MacBook, iCloud snapshot.
+2. Asked how to host cheaply in the cloud → options were a GCP free-tier
+   e2-micro VM, or Cloud Run + Litestream. **Cloud SQL rejected**: billed even
+   when idle, the dominant cost for a one-user app.
+3. A Synology NAS was offered for snapshots → designed a *pull* model (NAS
+   fetches from the app; no NAS credentials in the cloud).
+4. The MacBook died → decided to **run the app on the Synology DS225+ itself**
+   (Container Manager), reachable only over **Tailscale**. Cost: $0.
+5. The iCloud/static snapshot was dropped: everyone uses the live app over
+   Tailscale, so effort went into backups instead.
+6. UPS judged overkill → power-loss safety is handled in software (WAL +
+   `synchronous=NORMAL`, hourly verified backups, startup check with
+   automatic restore). Losing a few minutes of edits is acceptable;
+   corruption is not.
+7. Owned domains: optional; a registrar redirect to the `*.ts.net` URL is
+   the suggested use.
+
+---
+
+## 3. Developer quickstart
+
+```sh
+/usr/local/bin/python3.12 -m venv .venv          # 3.12 to match the container
+.venv/bin/pip install -e '.[dev]'
+cp .env.example .env                             # then fill in:
+#   SECRET_KEY=...            python -c "import secrets; print(secrets.token_hex(32))"
+#   SESSION_COOKIE_SECURE=false   (plain-http local dev only)
+.venv/bin/flask --app wine set-password          # paste the printed APP_PASSWORD_HASH='...' line
+.venv/bin/flask --app wine db upgrade
+.venv/bin/flask --app wine seed-varietals
+.venv/bin/flask --app wine run --debug
+.venv/bin/pytest -q
+```
+
+Other commands: `flask db revision -m "..."` (autogenerate; sequential ids),
+`flask db downgrade`, `flask db current`, `python -m wine.backup`,
+`python -m wine.integrity startup|verify`, `python -m wine.alerts weekly|send-pending`.
+`brew install tesseract` for the OCR tests (they skip without it).
+
+---
+
+## 4. Architecture
+
+```
+wine/
+  __init__.py      create_app(): config → errors → db → security → auth → blueprints
+  config.py        everything from env (.env in dev)
+  db.py            engine (SQLite pragmas, fold() function), Base, per-request session
+  migrate.py       `flask db ...` → Alembic (no Flask-Migrate)
+  auth.py          shared password, protected-by-default, @public
+  security.py      login rate limit, CSRF check, ProxyFix, nosniff
+  errors.py        exceptions → JSON {"error": {code, message, details}}
+  exceptions.py    NotFoundError, ConflictError   (Flask-free)
+  validation.py    ValidationError(field, message) + cleaners   (Flask-free)
+  models/          SQLAlchemy 2 typed models; field rules via @validates,
+                   cross-field rules in validate() (run before every flush),
+                   mirrored as DB CHECK constraints where possible
+  schemas/         Pydantic request/response models
+  services/        business logic, Flask-free (take a Session)
+  api/             thin blueprints: parse → call service → dump
+  backup.py, integrity.py, alerts.py, maintenance.py, mail.py
+                   maintenance commands, runnable without Flask
+```
+
+Layering rule: **services never import Flask**, so the later Jinja pages, the
+API, and the maintenance commands all share one implementation.
+
+### API summary (all under `/api/v1`, login required unless noted)
+
+| Area | Endpoints |
+|---|---|
+| Health | `GET /health` *(public)* |
+| Auth | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` *(public)* |
+| Varietals | `GET/POST /varietals`, `GET/PATCH/DELETE /varietals/<id>` |
+| Storage units | `GET/POST /storage-units`, `GET/PATCH/DELETE /storage-units/<id>` |
+| Wines | `GET /wines` (search/filter/sort), `POST /wines`, `GET/PATCH/DELETE /wines/<id>` |
+| Lots | `POST /wines/<id>/lots`, `GET/PATCH/DELETE /lots/<id>` |
+| Tastings | `POST /wines/<id>/tastings`, `GET/PATCH/DELETE /tastings/<id>` |
+| Dashboard | `GET /dashboard` |
+| Photos | `POST/DELETE /wines/<id>/label-photo`, `POST/DELETE /tastings/<id>/photo`, `GET /photos/<name>.jpg` |
+| OCR | `POST /ocr/label` |
+| Barcode | `GET /barcode/<code>` |
+| Backup | `GET /backup/download` |
+| Settings | `GET/PATCH /settings`, `POST /settings/test-email` |
+
+Conventions: JSON in/out; errors `{"error": {"code", "message", "details"}}`,
+validation details as `details.fields = {field: message}`; lists return
+`{"items", "total", "limit", "offset"}` (limit default 50, max 200); dates ISO,
+timestamps ISO UTC with `Z`; state-changing requests without a JSON body send
+`X-Requested-With: XMLHttpRequest`; unknown body fields and query parameters → 400.
+
+---
+
+## 5. Key decisions (and why)
+
+### Data
+- **Money in integer cents** (`purchase_price_cents`); `19.99` is rejected so
+  dollars can't sneak in.
+- **Rating stored as half-stars** (`rating_half_stars` 0–10) behind a `rating`
+  hybrid property (0.0–5.0 in 0.5 steps, also queryable) — exact, no float
+  drift.
+- **Wine type stored as text + CHECK**; rosé is `"rose"` on the wire.
+- **Barcode not unique** — producers reuse UPCs across vintages.
+- **Restrict, don't cascade, deletes** of anything with history: wine with
+  lots/tastings, lot with tastings, storage unit holding lots, grape in use →
+  409 with counts. Blend rows *do* cascade with their wine.
+- **A tasting's lot must belong to the same wine**: enforced by a composite FK
+  `(bottle_lot_id, wine_id) → bottle_lots(id, wine_id)` plus a pre-flush check.
+- **Timestamps are naive UTC** (SQLite has no tz type); serialized with `Z`.
+- **Every rule twice where possible**: Python validators for good messages,
+  DB constraints so bad data can't arrive another way. Tests prove both.
+
+### Text & search
+- Unicode end to end; stored and returned exactly as entered (JSON sends
+  "Château", not `â`).
+- Search/filter ignore **case and accents** via a `fold()` SQL function
+  (NFKD, drop combining marks, casefold) registered on every connection —
+  SQLite's `LIKE`/`NOCASE` fold only ASCII.
+- Duplicate names ignore case across all of Unicode ("GRÜNER VELTLINER" =
+  "Grüner Veltliner") but **accents count** ("Rose" ≠ "Rosé"). Confirmed as
+  wanted.
+
+### Auth & security
+- **Protected by default**: every `/api` route needs login unless marked
+  `@public`; a guard test pins the public set and probes every other route.
+- **Changing the password logs out every device** (session stores an HMAC
+  fingerprint of the password hash).
+- **Login rate limit counts failures only** (5/min, 20/h per IP); while limited,
+  even the right password is refused.
+- **`PROXY_FIX_X_FOR`** (default 0) — must be **1** behind Tailscale serve or
+  every device shares one rate-limit bucket; off by default so clients can't
+  spoof `X-Forwarded-For`.
+- **CSRF** for a JSON API: state-changing requests need a JSON body or
+  `X-Requested-With`; with `SameSite=Lax` that blocks cross-site form posts,
+  including login CSRF.
+
+### Inventory behavior
+- **Tasting consumes a bottle atomically**: the decrement runs in SQL
+  (`quantity = quantity - 1`), so two devices can't both take the last bottle;
+  the loser hits the `quantity >= 0` CHECK → 409. Tested with two sessions.
+- Lot choice: explicit → only stocked lot → 400 listing choices → none stocked
+  logs without a lot. `consume: false` = tasted elsewhere.
+- **Drink status** (`unknown / not_ready / ready / drink_soon / past`) is
+  year-granular; horizon is the `drink_soon_years` setting (default 1). The
+  SQL filter is a twin of the Python function; a test checks they agree for
+  every window shape and horizon.
+- Dashboard alerts reuse the inventory search, so the two can't disagree.
+
+### Photos & OCR & barcodes
+- Every upload is decoded and re-encoded: EXIF rotation applied, EXIF/GPS
+  stripped, ≤1600 px JPEG, random UUID name; HEIC via pillow-heif; >50 MP
+  refused (decompression bombs); 16 MB request cap.
+- Responses expose `label_photo_url` / `photo_url`, never paths; only
+  generated names are served.
+- File ordering: new file written → DB commit → old file deleted; new file
+  removed if the commit fails.
+- OCR returns raw text + a vintage guess (vintage words in several languages,
+  founding years ignored, O→0 / l→1 fixed). Never stores the image.
+- Barcode: check digit verified before any network call; UPC-A and EAN-13 of
+  the same product are one cache key; own cellar first (no quota used);
+  hits cached 180 days, misses 30; failures not cached.
+
+### Backup & integrity
+- Backups are SQLite online-backup copies, integrity-checked, hashed, recorded
+  in `backups/manifest.json`; retention 48 recent / 30 daily / 12 monthly.
+- **"Unchanged" means same content fingerprint** (hash of schema + every row),
+  not same bytes — SQLite copies of identical data differ in header counters.
+- Startup check runs **before migrations**; a damaged *or missing* DB with
+  backups is restored automatically; damaged files are kept, never deleted.
+- **`RESTORE_FAILED` marker** when nothing is restorable: later starts refuse
+  until a person removes it, so a missing DB is never mistaken for a fresh
+  install.
+- Problems are queued in `logs/pending-alerts.jsonl` (not the DB, which may be
+  the broken part) and cleared only after an email is sent successfully.
+- `ALERT_EMAIL` env is the fallback recipient for when the DB can't be read.
+
+---
+
+## 6. Changes from the original task plan
+
+| Planned | What happened | Why |
+|---|---|---|
+| Flask-Migrate | Plain Alembic + own `flask db` group (0.2) | Flask-Migrate needs Flask-SQLAlchemy; models/services must work without Flask. |
+| `@login_required` per blueprint | Protected by default + `@public` (2.1) | Can't forget to protect a new endpoint. |
+| 4.2 drink-window logic | Built inside 3.2 | Wine detail needed it; no placeholder. |
+| — | `consume: false` on tastings (3.4) | Gap in the plan: tasting a wine without using a cellar bottle. |
+| DELETE tasting → 204 | 200 with the restored lot | Client can update its bottle count without another request. |
+| `in_stock` default true | `true / false / any` (4.1) | "false" alone was ambiguous. |
+| Entrypoint: upgrade → integrity → gunicorn | integrity → upgrade → (send-pending) → gunicorn (6.2/7.2) | Never migrate a damaged file; restored backups may need upgrading. |
+| — | `python -m wine.alerts send-pending` (7.2) | A restore shouldn't wait a week for the digest. |
+| test-email in 7.1, mail sender in 7.2 | Sender built in 7.1 | The endpoint needed it. |
+| — | GET-by-id for varietals, storage units, lots, tastings | Natural for clients; cheap. |
+
+---
+
+## 7. Bugs and gotchas found along the way
+
+Things that cost time or would have bitten in production — worth remembering.
+
+- **Test fixture hid a real class of bugs** (3.2): a `session` fixture held an
+  app context open, so the Flask test client reused it — every request in a
+  test shared one DB session and per-request teardown never ran. A failed
+  PATCH appeared to persist. Fix: the fixture uses a standalone session. Rule:
+  **never hold an app context open in a test that also makes requests.**
+- **SQLAlchemy 2.x doesn't cascade new objects into the session through a
+  backref** (3.3): `BottleLot(wine=wine)` isn't in the session until
+  `session.add()`; an autoflush in between warns. Add new objects first.
+- **`Result.tuples()` is deprecated in SQLAlchemy 2.1** (3.1); rows unpack
+  directly. Warnings-as-errors caught it immediately — keep that setting.
+- **`@validates` sees SQL expressions too** (3.4): `quantity = quantity - 1`
+  must pass the quantity validator; the DB CHECK guards the result.
+- **A Pydantic field named `date` shadows the `date` type** in the class body
+  (3.4). Use `import datetime as dt` and `dt.date`.
+- **Strict Pydantic rejects ISO date strings from a parsed dict** (3.2) but
+  accepts them when validating raw JSON — so `parse_body` validates
+  `request.get_data()`.
+- **Flask's default JSON date format is RFC 822** ("Wed, 21 Oct …"); responses
+  go through Pydantic `model_dump(mode="json")` for ISO.
+- **Flask's test client sends `Secure` cookies over plain http**; a real
+  browser won't — hence `SESSION_COOKIE_SECURE=false` for local dev.
+- **SQLite `NOCASE` / `LIKE` only fold ASCII** (1.1, 4.1) → `str.casefold()`
+  for duplicate checks, `fold()` for search.
+- **CSRF check vs. 405** (2.2): a body-less POST to a GET-only route got 403
+  instead of 405; both the CSRF and login checks now step aside on routing
+  errors.
+- **Rate limiter memory storage is shared across test apps** → reset in the
+  `app` fixture; it also warns unless `storage_uri="memory://"` is explicit.
+- **`send_from_directory` responses must be closed in tests** or Python warns
+  about an unclosed file (5.1).
+- **Backup skip-if-unchanged can't compare bytes** (6.1) — see fingerprints.
+- **A deleted photo must count as a manifest change** (6.1): the skip path
+  only saved the manifest when photos were *added*.
+- **Year regex vs. OCR slips** (5.2): "l995" needed `l`/`I` allowed as the
+  first digit too.
+- **Generated test data must respect validators**: e.g. vintages > next year
+  are (correctly) rejected; one perf test generated 2029.
+
+---
+
+## 8. Hand-off for tasks 8.1 – 8.3
+
+Everything the deployment tasks must get right, collected in one place.
+
+- **Image**: `python:3.12-slim`, `apt install tesseract-ocr` (plus
+  `tesseract-ocr-fra`/`-ita`/`-deu`/`-spa` if labels in those languages
+  matter), non-root user, `/data` volume, copy the **whole repo** (the
+  `migrations/` folder sits beside the `wine/` package, not inside it).
+  pillow-heif ships manylinux x86-64 wheels (the DS225+ is x86-64).
+- **Entrypoint order**:
+  1. `python -m wine.integrity startup` — exit 1 ⇒ don't start the app; serve
+     a static 503 maintenance page instead of crash-looping.
+  2. `flask --app wine db upgrade`
+  3. `python -m wine.alerts send-pending` (non-fatal)
+  4. `gunicorn -w 2 'wine:create_app()'`
+  - `flask seed-varietals` once on first install.
+- **Env** (`/volume1/WineInventory/config/.env`): `SECRET_KEY`,
+  `APP_PASSWORD_HASH='…'` (keep the single quotes — the hash contains `$`),
+  `DATA_DIR=/data`, `SESSION_COOKIE_SECURE=true`, **`PROXY_FIX_X_FOR=1`**,
+  `SMTP_*`, **`ALERT_EMAIL`**.
+- **Tailscale sidecar**: `TS_USERSPACE=true`, `TS_SERVE_CONFIG` for HTTPS 443
+  → app :8000 (HTTPS is required for camera access in the barcode scanner),
+  state in a bind mount; ACLs so shared users reach only `wine:443`.
+- **DSM Task Scheduler (root)**:
+  - hourly: `docker exec <app> sh -c 'python -m wine.backup; python -m wine.alerts send-pending'`
+  - weekly: `docker exec <app> python -m wine.alerts weekly`
+- **Storage**: create the `WineInventory` shared folder **with Btrfs data
+  checksum enabled** (can't be turned on later); daily Snapshot Replication;
+  monthly Data Scrubbing; Hyper Backup off the NAS.
+- **Manual recovery** if `RESTORE_FAILED` appears: restore `wine.db` from a
+  snapshot/Hyper Backup (or unzip a `/backup/download` zip into the data
+  folder), then delete the marker and restart. Damaged files are kept as
+  `wine.db.corrupt-<timestamp>*`.
+- **Restore drill** (8.3's done-when): stop the app, corrupt `wine.db`, start,
+  confirm the automatic restore and the alert email.
+- Gunicorn runs 2 workers → rate-limit ceilings are effectively per worker
+  (up to double). Acceptable for a household; revisit only if exposed.
+
+---
+
+## 9. Known limitations / ideas for later
+
+- Barcode hit rates will be low for boutique wines (by design, best effort);
+  UPCitemdb trial is ~100 lookups/day.
+- OCR is raw text + vintage guess only; no field parsing (out of scope).
+- Sorting with accents uses SQLite's default ordering (no locale collation).
+- Rate limiter storage is in memory: resets on restart, per worker.
+- `drink_status` ignores the vintage; windows must be entered (the UI could
+  suggest defaults per type/region later).
+- Settings validation is deliberately loose for email; the test-email button
+  is the real check.
+- The UI phase should call the `services/` layer directly from Jinja views
+  (and the JSON API from JS for scanning/uploads).
