@@ -316,11 +316,17 @@ any order once the phase's first task is complete.
 - **Done when:** tests cover skip-if-unchanged, retention pruning with fake
   timestamps, and that a corrupted copy is rejected (simulate by patching the check).
 
-### [ ] 6.2 Startup verification + auto-restore
+### [x] 6.2 Startup verification + auto-restore
 - `python -m wine.integrity startup`: `quick_check`; on failure move
   `wine.db{,-wal,-shm}` aside, restore newest backup that matches its
   manifest hash and passes `integrity_check`, log to `logs/integrity.log`,
   queue an alert email. Exit non-zero if nothing restorable.
+- Settled in 6.2: a **missing** DB while backups exist is restored too (only no
+  DB *and* no backups counts as a fresh install). If nothing is restorable a
+  `RESTORE_FAILED` marker is written; every later start refuses ("blocked")
+  until a person removes it — otherwise the next start would create an empty
+  DB. Exit 0 for ok/fresh/restored, 1 for failed/blocked. Logs in
+  `logs/integrity.log`; alerts say which backup was used and from when.
 - **Done when:** a test writes garbage bytes into a copy of the DB and the
   command restores the latest good backup; a second test with all backups bad
   exits non-zero.
@@ -360,8 +366,11 @@ any order once the phase's first task is complete.
 
 ### [ ] 8.1 Container image
 - `Dockerfile`: `python:3.12-slim`, `apt install tesseract-ocr`, non-root
-  user, `/data` volume. Entrypoint: `flask db upgrade` →
-  `python -m wine.integrity startup` → `gunicorn -w 2 'wine:create_app()'`.
+  user, `/data` volume. Entrypoint: `python -m wine.integrity startup` →
+  `flask db upgrade` → `gunicorn -w 2 'wine:create_app()'`. (Integrity first,
+  decided in 6.2: never migrate a damaged file, and a restored backup may need
+  upgrading.) If startup exits non-zero, serve a static 503 maintenance page
+  instead of crash-looping.
 - `HEALTHCHECK` on `/api/v1/health`.
 - **Done when:** `docker build` + `docker run -v ./data:/data` serves health
   locally and survives a restart with data intact.
