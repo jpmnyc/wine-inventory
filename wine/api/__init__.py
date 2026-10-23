@@ -2,6 +2,7 @@ from flask import Blueprint
 
 from wine.api.auth import bp as auth_bp
 from wine.api.health import bp as health_bp
+from wine.api.lots import bp as lots_bp
 from wine.api.reference import storage_units_bp, varietals_bp
 from wine.api.wines import bp as wines_bp
 
@@ -13,3 +14,4 @@ api_v1.register_blueprint(auth_bp)
 api_v1.register_blueprint(varietals_bp)
 api_v1.register_blueprint(storage_units_bp)
 api_v1.register_blueprint(wines_bp)
+api_v1.register_blueprint(lots_bp)

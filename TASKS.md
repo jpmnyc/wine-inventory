@@ -173,12 +173,14 @@ any order once the phase's first task is complete.
   (photos get their own endpoints in 5.1).
 - **Done when:** tests cover create/read/update/delete and each validation rule.
 
-### [ ] 3.3 Bottle lots
+### [x] 3.3 Bottle lots
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/api/v1/wines/<id>/lots` | quantity ≥ 1, price in cents, storage unit + rack |
 | PATCH | `/api/v1/lots/<id>` | move location, correct quantity/price |
-| DELETE | `/api/v1/lots/<id>` | 409 if tastings reference it |
+| GET | `/api/v1/lots/<id>` | includes `wine_id` |
+| DELETE | `/api/v1/lots/<id>` | 409 if tastings reference it (suggests quantity 0 instead) |
+- Unknown `storage_unit_id` → 400; `null` unassigns. `wine_id` can't be changed.
 - **Done when:** tests cover CRUD and moving a lot between storage units.
 
 ### [ ] 3.4 Tastings (decrements inventory)
