@@ -235,10 +235,14 @@ any order once the phase's first task is complete.
   `drink_to` → `past`; else `ready`.
 - **Done when:** table-driven unit tests cover every branch and NV wines.
 
-### [ ] 4.3 Dashboard
+### [x] 4.3 Dashboard
 - `GET /api/v1/dashboard` → total bottles, cellar value (Σ qty × price, cents),
   counts by type and storage unit, drink-soon and past-window lists,
   10 most recently added lots, 10 most recent tastings.
+- Settled in 4.3: totals also give `unpriced_bottles` (left out of value) and
+  `wines_in_stock`; `by_storage_unit` lists every unit (empty ones too) plus an
+  unassigned row; drink-soon / past lists cover in-stock wines only, first 10
+  by soonest-closing window, with a `total`.
 - **Done when:** tests verify the totals against a known fixture.
 
 ---
