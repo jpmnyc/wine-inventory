@@ -7,6 +7,8 @@ end of task 7.2.
 - `DESIGN.md` — what the app is and how it's hosted (the "what").
 - `TASKS.md` — the incremental task list, with a "Settled in X.Y" note on each
   finished task (the "plan", kept current).
+- `DEPLOY.md` — the step-by-step runbook for the NAS (setup, scheduled jobs,
+  restore drill, updates, manual recovery).
 - **This file** — the "why", the gotchas, and the hand-off for what's next.
 
 ---
@@ -345,17 +347,22 @@ Things that cost time or would have bitten in production — worth remembering.
 - **Tailscale sidecar**: `TS_USERSPACE=true`, `TS_SERVE_CONFIG`
   (`deploy/tailscale-serve.json`) for HTTPS 443 → `127.0.0.1:8000` (HTTPS is
   required for camera access in the barcode scanner), state in a bind mount,
-  `TS_AUTH_ONCE=true`. Still to do in 8.3: ACLs so shared users reach only
-  `wine:443`; optionally tag the node (`TS_EXTRA_ARGS=--advertise-tags=…`).
+  `TS_AUTH_ONCE=true`. The NAS itself doesn't join the tailnet (no Synology
+  Tailscale package needed) — only the sidecar, which exposes just HTTPS 443 —
+  so DSM stays off the tailnet and no ACL work is required for that.
+- **8.3 runbook: `DEPLOY.md`.** Code goes to the NAS with `git archive | ssh …
+  tar -x` (committed files only, no secrets); image built on the NAS with
+  `docker compose up -d --build`; password hash generated on the Mac;
+  scheduled tasks call `docker exec wine-inventory-app-1 …`.
 - **DSM Task Scheduler (root)**:
   - hourly: `docker exec <app> sh -c 'python -m wine.backup; python -m wine.alerts send-pending'`
   - weekly: `docker exec <app> python -m wine.alerts weekly`
 - **Storage**: create the `WineInventory` shared folder **with Btrfs data
   checksum enabled** (can't be turned on later); daily Snapshot Replication;
   monthly Data Scrubbing; Hyper Backup off the NAS.
-- **Manual recovery** if `RESTORE_FAILED` appears: restore `wine.db` from a
-  snapshot/Hyper Backup (or unzip a `/backup/download` zip into the data
-  folder), then delete the marker and restart. Damaged files are kept as
+- **Manual recovery** if `RESTORE_FAILED` appears: `DEPLOY.md` §13. Prefer a
+  verified copy from `data/backups/` over a snapshot of the live file (a
+  snapshot can catch it mid-write). Damaged files are kept as
   `wine.db.corrupt-<timestamp>*`.
 - **Restore drill** (8.3's done-when): stop the app, corrupt `wine.db`, start,
   confirm the automatic restore and the alert email.

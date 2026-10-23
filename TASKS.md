@@ -428,7 +428,10 @@ any order once the phase's first task is complete.
   responds from another tailnet device.
 
 ### [ ] 8.3 Deploy to the DS225+
-- Checklist (write up in `DEPLOY.md` as you go):
+- Full runbook: **`DEPLOY.md`** (written after 8.2). The NAS itself doesn't
+  join the tailnet — only the `wine` sidecar, which exposes just HTTPS 443 — so
+  DSM isn't reachable via Tailscale and no ACL work is needed for that.
+- Checklist (details in `DEPLOY.md`):
   - [ ] Create `WineInventory` shared folder **with data checksum enabled**;
     subfolders `data/`, `config/`, `tailscale/`.
   - [ ] Install Container Manager; import the project; set `.env`.
@@ -438,7 +441,8 @@ any order once the phase's first task is complete.
   - [ ] Set `ALERT_EMAIL` in `.env` as the fallback recipient.
   - [ ] Snapshot Replication daily on the share; monthly Data Scrubbing.
   - [ ] Hyper Backup to the off-site destination.
-  - [ ] Tailscale ACLs: household users → `wine:443` only.
+  - [ ] Household access: Tailscale on each device (same account, invited
+    users, or the `wine` machine shared) — see `DEPLOY.md` §11.
   - [ ] Optional: registrar forward `wine.<domain>` → ts.net URL.
   - [ ] Restore drill: stop the app, corrupt `wine.db`, start, confirm
     auto-restore and alert email.
