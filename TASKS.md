@@ -78,7 +78,7 @@ any order once the phase's first task is complete.
   grapes — the exact list is an open question, start with a reasonable one).
 - **Done when:** migration applies; running seed twice doesn't duplicate rows.
 
-### [ ] 1.2 `wines` + `wine_varietals`
+### [x] 1.2 `wines` + `wine_varietals`
 - `wines` model per design; `wine_type` as a constrained enum; `vintage`
   nullable (NV); `volume_ml` default 750.
 - `wine_varietals` join with optional `percentage`; FK cascades on wine delete.

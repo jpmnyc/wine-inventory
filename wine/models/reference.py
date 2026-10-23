@@ -4,20 +4,14 @@ from sqlalchemy import CheckConstraint, String
 from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from wine.db import Base
+from wine.validation import clean_text
 
 NAME_MAX_LEN = 100
 
 
 def normalize_name(value: str) -> str:
     """Trim and collapse internal whitespace; reject empty or over-long names."""
-    if not isinstance(value, str):
-        raise ValueError("name must be a string")
-    cleaned = " ".join(value.split())
-    if not cleaned:
-        raise ValueError("name must not be blank")
-    if len(cleaned) > NAME_MAX_LEN:
-        raise ValueError(f"name must be at most {NAME_MAX_LEN} characters")
-    return cleaned
+    return clean_text(value, "name", max_len=NAME_MAX_LEN, required=True)
 
 
 class _NamedEntity:

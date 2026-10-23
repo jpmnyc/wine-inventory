@@ -2,5 +2,6 @@
 
 from wine.db import Base
 from wine.models.reference import StorageUnit, Varietal
+from wine.models.wine import Wine, WineType, WineVarietal
 
-__all__ = ["Base", "StorageUnit", "Varietal"]
+__all__ = ["Base", "StorageUnit", "Varietal", "Wine", "WineType", "WineVarietal"]
