@@ -427,24 +427,25 @@ any order once the phase's first task is complete.
 - **Done when:** on a dev machine, `https://wine.<tailnet>.ts.net/api/v1/health`
   responds from another tailnet device.
 
-### [ ] 8.3 Deploy to the DS225+
+### [x] 8.3 Deploy to the DS225+
 - Full runbook: **`DEPLOY.md`** (written after 8.2). The NAS itself doesn't
   join the tailnet — only the `wine` sidecar, which exposes just HTTPS 443 — so
   DSM isn't reachable via Tailscale and no ACL work is needed for that.
 - Checklist (details in `DEPLOY.md`):
-  - [ ] Create `WineInventory` shared folder **with data checksum enabled**;
+  - [x] Create `WineInventory` shared folder **with data checksum enabled**;
     subfolders `data/`, `config/`, `tailscale/`.
-  - [ ] Install Container Manager; import the project; set `.env`.
-  - [ ] Task Scheduler (root): hourly `docker exec <app> sh -c 'python -m
+  - [x] Install Container Manager; import the project; set `.env`.
+  - [x] Task Scheduler (root): hourly `docker exec <app> sh -c 'python -m
     wine.backup; python -m wine.alerts send-pending'`; weekly
     `docker exec <app> python -m wine.alerts weekly`.
-  - [ ] Set `ALERT_EMAIL` in `.env` as the fallback recipient.
-  - [ ] Snapshot Replication daily on the share; monthly Data Scrubbing.
-  - [ ] Hyper Backup to the off-site destination.
+  - [x] Set `ALERT_EMAIL` in `.env` as the fallback recipient.
+  - [x] Snapshot Replication daily on the share; monthly Data Scrubbing.
+  - [ ] Hyper Backup to the off-site destination. *(Skipped for now, by
+    choice — see `NOTES.md` §9.)*
   - [ ] Household access: Tailscale on each device (same account, invited
     users, or the `wine` machine shared) — see `DEPLOY.md` §11.
   - [ ] Optional: registrar forward `wine.<domain>` → ts.net URL.
-  - [ ] Restore drill: stop the app, corrupt `wine.db`, start, confirm
+  - [x] Restore drill: stop the app, corrupt `wine.db`, start, confirm
     auto-restore and alert email.
 - **Done when:** the restore drill passes on the NAS.
 

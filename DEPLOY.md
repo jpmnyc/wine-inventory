@@ -224,7 +224,9 @@ The weekly digest only emails when there's something to report; turn on
    Restore the *database* from `data/backups/` rather than from a snapshot:
    those copies are verified, while a snapshot can catch the live file mid-write.
 2. **Storage Manager → Storage Pool → Data Scrubbing → Schedule**: monthly.
-3. **Hyper Backup** (Package Center) → back up the `WineInventory` shared
+3. *(Skipped for now during 8.3 — see `NOTES.md` §9. Do this step whenever
+   you want an off-site copy.)*
+   **Hyper Backup** (Package Center) → back up the `WineInventory` shared
    folder somewhere *off* the NAS — a USB drive kept elsewhere, or a cloud
    target (e.g. Synology C2). Monthly is plenty (the data is small); enable
    **backup integrity check** in the task.

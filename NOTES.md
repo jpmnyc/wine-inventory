@@ -17,11 +17,11 @@ end of task 7.2.
 
 | | |
 |---|---|
-| Done | Tasks **0.1 – 8.2** (backend, JSON API, Docker image, Compose + Tailscale). 4.2 was folded into 3.2. |
-| Remaining | **8.3** deploy to the DS225+; then the UI phase. |
+| Done | Tasks **0.1 – 8.3** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
+| Remaining | Household access (`DEPLOY.md` §11); off-site Hyper Backup (skipped for now, §9); then the UI phase. |
 | Tests | 517 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
 | Repo | Private GitHub repo `jpmnyc/wine-inventory`, branch `main`. |
-| Tags | One annotated tag per task: `task-0.1` … `task-8.2` (no `task-4.2`; see 3.2). |
+| Tags | One annotated tag per task: `task-0.1` … `task-8.3` (no `task-4.2`; see 3.2). |
 | Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings. |
 
 ### Working agreements
@@ -367,7 +367,9 @@ Things that cost time or would have bitten in production — worth remembering.
   - weekly: `docker exec <app> python -m wine.alerts weekly`
 - **Storage**: create the `WineInventory` shared folder **with Btrfs data
   checksum enabled** (can't be turned on later); daily Snapshot Replication;
-  monthly Data Scrubbing; Hyper Backup off the NAS.
+  monthly Data Scrubbing. **Hyper Backup off the NAS: skipped for now**
+  (decided 2026-10-26 during 8.3) — every copy, backups included, is on the
+  NAS's own disks. To add later: `DEPLOY.md` §9 step 3.
 - **Manual recovery** if `RESTORE_FAILED` appears: `DEPLOY.md` §13. Prefer a
   verified copy from `data/backups/` over a snapshot of the live file (a
   snapshot can catch it mid-write). Damaged files are kept as
@@ -381,6 +383,9 @@ Things that cost time or would have bitten in production — worth remembering.
 
 ## 9. Known limitations / ideas for later
 
+- **No off-site copy yet**: Hyper Backup was skipped during 8.3, so theft,
+  fire or losing the NAS loses everything. Setting it up later takes a few
+  minutes: `DEPLOY.md` §9 step 3.
 - Barcode hit rates will be low for boutique wines (by design, best effort);
   UPCitemdb trial is ~100 lookups/day.
 - OCR is raw text + vintage guess only; no field parsing (out of scope).
