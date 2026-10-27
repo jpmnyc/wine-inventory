@@ -309,6 +309,14 @@ Things that cost time or would have bitten in production — worth remembering.
   then exits and restarts with a *new* link — approving the old one does
   nothing. Use an auth key (`TS_AUTHKEY`). Also: HTTPS Certificates must be
   enabled in the tailnet's DNS settings or `*.ts.net` HTTPS can't work.
+- **Synology ACLs follow files into the image** (8.3): everything extracted
+  into the shared folder gets a DSM ACL (`-rwxrwxrwx+`), the build copies it,
+  and the DSM kernel enforces it inside the container — tini failed with
+  `exec entrypoint.sh: Permission denied` despite mode 755. `chmod` strips the
+  ACL, so the Dockerfile chmods `/app` and the entrypoint explicitly. Same
+  trick on the host: `chmod 600` turned `config/.env` from `-rw-rw-rw-+` into a
+  real owner-only file. `SECRET_KEY` also blocks every `flask` command, so
+  `set-password` on the Mac needs `SECRET_KEY=unused` in front.
 - **Pillow's built-in font has no accented glyphs** — an OCR check that read
   "CHXTEAU" was the test image, not Tesseract. Use a real TTF for such tests.
 

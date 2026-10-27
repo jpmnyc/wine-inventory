@@ -34,10 +34,13 @@ COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 
 # Default non-root user. Compose overrides the uid:gid (PUID/PGID) to match the
 # Synology user that owns the shared folder; the code is world-readable so any
-# uid works.
+# uid works. The chmods also strip Synology ACLs, which files built from a DSM
+# shared folder carry into the image (else: "exec entrypoint.sh: Permission
+# denied").
 RUN useradd --uid 1000 --create-home --shell /usr/sbin/nologin wine \
  && mkdir -p /data && chown wine:wine /data \
- && chmod -R a+rX /app
+ && chmod -R a+rX /app \
+ && chmod 755 /usr/local/bin/entrypoint.sh
 USER wine
 
 VOLUME ["/data"]

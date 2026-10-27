@@ -102,9 +102,10 @@ on the NAS.
    ```
 2. **Password hash** — pick the household password (8+ characters):
    ```sh
-   .venv/bin/flask --app wine set-password
+   SECRET_KEY=unused .venv/bin/flask --app wine set-password
    ```
-   Copy the printed `APP_PASSWORD_HASH='…'` line exactly, quotes included.
+   (The app refuses to start without a `SECRET_KEY`; the hash doesn't use it,
+   so any placeholder works here.) Copy the printed `APP_PASSWORD_HASH='…'` line exactly, quotes included.
 3. **Email** (alerts and the weekly digest). Common choices:
    | Provider | SMTP_HOST | SMTP_PORT | SMTP_USERNAME | SMTP_PASSWORD |
    |---|---|---|---|---|
