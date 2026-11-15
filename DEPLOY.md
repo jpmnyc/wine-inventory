@@ -270,6 +270,22 @@ Optional: point `wine.<your-domain>` at
 `https://wine.<tailnet>.ts.net` with your registrar's URL forwarding
 (`DESIGN.md` → Custom domain).
 
+**Done for `wine.patrickmahoney.com`.** The domain is registered at
+Squarespace but its nameservers are **Cloudflare**, so Squarespace's
+forwarding settings are ignored — the redirect lives in Cloudflare
+(dash.cloudflare.com → patrickmahoney.com):
+
+1. DNS → Records: `AAAA` `wine` → `100::`, **Proxied** (a placeholder so
+   Cloudflare answers for the name; nothing is served from it).
+2. Rules → Redirect Rules → "wine to Tailscale app": wildcard
+   `http*://wine.patrickmahoney.com/*` → `https://wine.<tailnet>.ts.net/${2}`,
+   **302**, preserve query string. Deploying warns "may not be proxying
+   traffic for http" — a false alarm from the `http*` pattern; ignore it.
+
+Check: `curl -sI http://wine.patrickmahoney.com/wines/5?x=1` (and `https://`)
+→ `302` with `Location: https://wine.<tailnet>.ts.net/wines/5?x=1`. Off the
+tailnet the redirect still happens, but the target won't load — as intended.
+
 ---
 
 ## 12. Routine operations

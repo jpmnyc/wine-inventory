@@ -18,7 +18,7 @@ end of task 7.2.
 | | |
 |---|---|
 | Done | Tasks **0.1 – 8.3** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
-| Remaining | Household access (`DEPLOY.md` §11); off-site Hyper Backup (skipped for now, §9); then the UI phase. |
+| Remaining | Household access (`DEPLOY.md` §11; `wine.patrickmahoney.com` redirect done); off-site Hyper Backup (skipped for now, §9); then the UI phase. |
 | Tests | 517 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
 | Repo | Private GitHub repo `jpmnyc/wine-inventory`, branch `main`. |
 | Tags | One annotated tag per task: `task-0.1` … `task-8.3` (no `task-4.2`; see 3.2). |
@@ -55,7 +55,8 @@ end of task 7.2.
    automatic restore). Losing a few minutes of edits is acceptable;
    corruption is not.
 7. Owned domains: optional; a registrar redirect to the `*.ts.net` URL is
-   the suggested use.
+   the suggested use. Done: `wine.patrickmahoney.com` → 302 via a Cloudflare
+   Redirect Rule (DNS is on Cloudflare, not Squarespace; `DEPLOY.md` §11).
 
 ---
 

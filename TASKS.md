@@ -444,7 +444,9 @@ any order once the phase's first task is complete.
     choice — see `NOTES.md` §9.)*
   - [ ] Household access: Tailscale on each device (same account, invited
     users, or the `wine` machine shared) — see `DEPLOY.md` §11.
-  - [ ] Optional: registrar forward `wine.<domain>` → ts.net URL.
+  - [x] Optional: registrar forward `wine.<domain>` → ts.net URL.
+    *(`wine.patrickmahoney.com`, via a Cloudflare Redirect Rule — see
+    `DEPLOY.md` §11.)*
   - [x] Restore drill: stop the app, corrupt `wine.db`, start, confirm
     auto-restore and alert email.
 - **Done when:** the restore drill passes on the NAS.
