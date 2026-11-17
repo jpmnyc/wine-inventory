@@ -512,12 +512,19 @@ any order once the phase's first task is complete.
 ### [ ] 10.1 Page shell
 - Base Jinja layout: top tabs on the laptop, bottom bar on the phone, from
   one stylesheet; CSS color tokens for light and dark; system fonts.
-- Login and logout pages; non-API pages redirect to login when signed out.
-- Small JS module for calling the JSON API (CSRF header, error display).
+- Login and logout pages. Extend the login requirement (2.1) and the CSRF
+  check (2.2), which today cover `/api/` only, to page routes: signed-out page
+  requests redirect to login; state-changing page requests need
+  `X-Requested-With`. Static files stay public.
+- Vendored htmx with `X-Requested-With` sent on every request; a pattern for
+  page routes returning a full page or a fragment from the same partial, and
+  for re-rendering a form fragment with field errors.
+- Small JS module for the JSON API calls the camera/upload flows need.
 - Web manifest + icons (home-screen install).
-- Decide htmx vs. hand-written `fetch` (DESIGN.md open question).
-- **Done when:** signed-in navigation works between empty placeholder pages
-  on a laptop and a phone; tests cover the login redirect.
+- **Done when:** signed-in navigation works between placeholder pages on a
+  laptop and a phone; tests cover the login redirect, CSRF on a page route
+  (refused without the header), a fragment response,
+  and a form fragment re-rendered with errors.
 
 ### [ ] 10.2 Cellar table and Drink soon
 - `/wines` (and `/`): table, search, filter chips with counts, sortable

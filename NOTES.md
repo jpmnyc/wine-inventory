@@ -397,8 +397,11 @@ Things that cost time or would have bitten in production — worth remembering.
 - Settings validation is deliberately loose for email; the test-email button
   is the real check.
 - UI decisions (2026-11-16, `DESIGN.md` "User Interface"): Jinja pages read
-  through `services/`; all writes go through the JSON API from JS, so
-  validation and CSRF aren't duplicated in form handlers. Laptop-first table
+  through `services/`, with htmx swapping server-rendered fragments for
+  in-place updates (display code only in Jinja; testable with the Flask test
+  client); the JSON API from JS only for camera, upload and barcode work.
+  Chosen over all-JSON-from-JS, which would have meant rendering every
+  changing piece twice (Jinja and JS). Laptop-first table
   for ~500 wines; the phone is for "Opened one" and quick label capture.
 - Captures live in their own table rather than as draft wines, so wine
   validation, queries, the dashboard and alerts stay untouched.

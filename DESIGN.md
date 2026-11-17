@@ -68,8 +68,9 @@ over Tailscale.
 - **Database:** SQLite via SQLAlchemy ORM, `journal_mode=WAL`,
   `synchronous=NORMAL` (a power cut may drop the last committed transactions
   but does not corrupt the file).
-- **Frontend:** Vanilla JS + CSS, no SPA framework. A vendored (not CDN-loaded)
-  JS barcode-scanning library for camera-based scanning. Photos resized
+- **Frontend:** Jinja + htmx (server-rendered fragments) + plain CSS, no SPA
+  framework; vanilla JS only for camera, upload and barcode work. Vendored
+  (not CDN-loaded) htmx and JS barcode-scanning library. Photos resized
   client-side (~1600px long edge, JPEG) before upload.
 - **OCR:** Local `pytesseract` (Tesseract in the container image) — free,
   offline, no cloud dependency.
@@ -278,13 +279,27 @@ Mockups (clickable, example data): https://claude.ai/artifact/BF8PpLuh4D1roJLjLk
   OCR runs later, on the laptop.
 
 ### Front-end approach
-- Jinja pages rendered by Flask, reading through the `services/` layer.
-- Writes go through the existing JSON API from small vanilla-JS helpers
-  (`fetch`), so validation, CSRF and atomicity stay in one tested place rather
-  than being duplicated in form handlers.
-- JS only where needed: table keyboard navigation, filter/sort state in the
-  URL, the side panel, Opened one, the Inbox form, the count screen, camera
-  capture with client-side resize, and barcode scanning (vendored library).
+- **Jinja pages + htmx** (one vendored file, no CDN). Page routes call the
+  `services/` layer directly. Interactive pieces (a table row, the side panel,
+  a lot's count, a rack, the Not found yet panel) are Jinja partials: the same
+  template renders inside the full page and as the fragment a page route
+  returns after a change, which htmx swaps in place. Display code lives only
+  in Jinja, never duplicated in JS.
+- Page routes are thin, like the API's: parse → service → render. Rules stay
+  in services and models, so pages and API can't disagree. Validation errors
+  re-render the form fragment with per-field messages.
+- CSRF: htmx sends `X-Requested-With` on every request (`hx-headers` on
+  `<body>`), which the existing check (task 2.2) accepts. That check, and the
+  login requirement (2.1), currently cover `/api/` paths only; both are
+  extended to page routes (login → redirect to the login page instead of 401).
+  No form ever posts without htmx.
+- **JSON API from JS** only for work that is JavaScript by nature: camera
+  capture, client-side photo resize and upload, barcode reading (vendored
+  library), OCR, and barcode lookup.
+- Small hand-written JS for the rest: table keyboard navigation and the `/`
+  shortcut.
+- Page behavior is tested with the Flask test client (full pages and
+  fragments), like the API.
 
 ## Data Entry Flows
 
@@ -392,7 +407,8 @@ or past their drink window.
   devices can reach the app at all.
 - Single shared password gates the live app (login page + session cookie).
 - Session cookie flagged `Secure`, `HttpOnly`, `SameSite=Lax`; CSRF protection
-  on forms (Flask-WTF).
+  on every state-changing request (JSON body or `X-Requested-With`, which htmx
+  sends; see task 2.2 — extended to page routes in task 10.1).
 - Login attempts rate-limited (Flask-Limiter) — cheap insurance if the app is
   ever exposed more widely.
 - Tailscale ACLs restrict tailnet access to the `wine` node's HTTPS port only
@@ -410,9 +426,6 @@ or past their drink window.
 
 ## Open Questions for Review
 
-- htmx (one vendored file) for partial page updates such as Opened one and the
-  count screen, or hand-written `fetch` + DOM updates — decide in the first UI
-  task. Either way, no SPA framework.
 - Barcode scanning from a laptop webcam: support it or leave scanning to the
   phone.
 
