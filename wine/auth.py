@@ -1,15 +1,17 @@
 """Single shared-password auth (DESIGN.md "Access Control").
 
-Every `/api/...` route requires a logged-in session unless its view is marked
-`@public`. Protection is the default, so new endpoints can't be left open by
-forgetting a decorator.
+Every route — API and pages — requires a logged-in session unless its view is
+marked `@public` (static files are public too). Protection is the default, so
+new endpoints can't be left open by forgetting a decorator. Signed-out API
+calls get a JSON 401; signed-out page visits are sent to the login page.
 """
 
 import hashlib
 import hmac
 from collections.abc import Callable
+from urllib.parse import urlencode, urlsplit
 
-from flask import Flask, current_app, request, session
+from flask import Flask, current_app, redirect, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from wine.errors import APIError
@@ -69,16 +71,45 @@ def log_out() -> None:
     session.clear()
 
 
+LOGIN_PATH = "/login"
+
+
+def safe_next(target: str | None) -> str:
+    """Where to go after logging in: a path on this site only (no open redirect)."""
+    # Browsers drop tabs and newlines and read a backslash as "/", so a tab or
+    # backslash after the first "/" could turn it into "//other-site".
+    if not target or not target.startswith("/") or target.startswith("//"):
+        return "/"
+    if any(ord(ch) < 0x20 or ch == "\\" for ch in target):
+        return "/"
+    return target
+
+
+def login_url(next_path: str) -> str:
+    next_path = safe_next(next_path)
+    return LOGIN_PATH if next_path == "/" else f"{LOGIN_PATH}?{urlencode({'next': next_path})}"
+
+
 def init_app(app: Flask) -> None:
     @app.before_request
     def _require_login():
-        if not request.path.startswith("/api/"):
-            return None
         if request.routing_exception is not None:
             return None  # let 404/405 through unchanged
+        if request.endpoint == "static":
+            return None
         view = app.view_functions.get(request.endpoint or "")
         if view is None or getattr(view, "_public", False):
             return None
-        if not is_authenticated():
+        if is_authenticated():
+            return None
+        if request.path.startswith("/api/"):
             raise APIError(401, "unauthorized", "Log in first.")
-        return None
+        if request.headers.get("HX-Request"):
+            # An htmx call from a page whose session expired: reload into the
+            # login page, coming back to the page the user was on.
+            here = urlsplit(request.headers.get("HX-Current-URL", "/"))
+            path = here.path + (f"?{here.query}" if here.query else "")
+            response = app.response_class(status=401)
+            response.headers["HX-Redirect"] = login_url(path)
+            return response
+        return redirect(login_url(request.full_path.rstrip("?")))

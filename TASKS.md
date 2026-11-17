@@ -546,7 +546,7 @@ any order once the phase's first task is complete.
 
 ## Phase 10 — UI (see DESIGN.md "User Interface")
 
-### [ ] 10.1 Page shell
+### [x] 10.1 Page shell
 - Base Jinja layout: top tabs on the laptop, bottom bar on the phone, from
   one stylesheet; CSS color tokens for light and dark; system fonts.
 - Login and logout pages. Extend the login requirement (2.1) and the CSRF
@@ -562,6 +562,19 @@ any order once the phase's first task is complete.
   laptop and a phone; tests cover the login redirect, CSRF on a page route
   (refused without the header), a fragment response,
   and a form fragment re-rendered with errors.
+- Settled in 10.1: `wine/pages/` (blueprint + `common.py`: `render(page,
+  partial)` gives htmx the partial and everyone else the page;
+  `render_form_errors` re-renders a partial with `errors`, 422). Pages are
+  protected by default like the API (`@public` opts out; static files are
+  public). Signed out: a page visit → 302 to `/login?next=…`; an htmx call →
+  401 + `HX-Redirect` back to the page it came from. `next` is limited to
+  paths on this site. Errors on pages are HTML: a full error page, or for
+  htmx the message swapped into `#flash` (`HX-Retarget`). htmx swaps every
+  response except 204 (`htmx-config` in `base.html`). The page and API logins
+  share one rate-limit budget. Placeholders stand in for the pages of
+  10.2 – 10.9; `/more` is the phone's More tab. htmx 2.0.4 vendored (same
+  SHA-256 from unpkg and jsDelivr). Icon: a 3×3 grid of circles (a rack, end
+  on) on the accent color.
 
 ### [ ] 10.2 Cellar table and Drink soon
 - `/wines` (and `/`): table, search, filter chips with counts, sortable

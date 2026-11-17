@@ -12,6 +12,9 @@ EXPECTED_PUBLIC_ENDPOINTS = {
     "api_v1.auth.login",
     "api_v1.auth.logout",
     "api_v1.auth.me",
+    "pages.login",
+    "pages.login_submit",
+    "pages.logout",
 }
 
 

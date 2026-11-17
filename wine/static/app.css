@@ -1,0 +1,159 @@
+/* One stylesheet for laptop and phone (DESIGN.md "Look"). Clean, not wine
+   themed: system fonts, near-white / near-black, thin dividers, one accent. */
+
+:root {
+  --bg: #fafafa;
+  --surface: #ffffff;
+  --text: #1b1c1f;
+  --muted: #6b6f76;
+  --line: #e4e5e8;
+  --accent: #4a6178;
+  --accent-text: #ffffff;
+  --accent-soft: #e8edf2;
+  --error: #b42318;
+  --error-soft: #fdecea;
+
+  /* wine types and drink-window pills */
+  --type-red: #8e2a3b;
+  --type-white: #d9c36a;
+  --type-rose: #e39aa8;
+  --type-sparkling: #9fc3d8;
+  --type-dessert: #c98a2e;
+  --type-fortified: #6b4226;
+  --window-ready: #2f7d4f;
+  --window-soon: #b26b00;
+  --window-past: #b42318;
+  --window-not-yet: #6b6f76;
+
+  --radius: 6px;
+  --gutter: 16px;
+  --bottombar-h: 56px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141518;
+    --surface: #1c1d21;
+    --text: #e8e9ec;
+    --muted: #9a9ea6;
+    --line: #2c2e33;
+    --accent: #8fa8c0;
+    --accent-text: #10161c;
+    --accent-soft: #232c35;
+    --error: #f2877d;
+    --error-soft: #3a1f1d;
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+h1 { font-size: 1.35rem; font-weight: 600; margin: 0 0 .75rem; }
+.muted { color: var(--muted); }
+table, .num { font-variant-numeric: tabular-nums; }
+
+/* --- laptop: top tabs --------------------------------------------------------- */
+
+.topbar {
+  display: flex; align-items: center; gap: 1.5rem;
+  padding: 0 var(--gutter); height: 48px;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+  position: sticky; top: 0; z-index: 10;
+}
+.brand { font-weight: 650; color: var(--text); }
+.tabs, .topbar-end { display: flex; align-items: stretch; height: 100%; gap: 1.25rem; }
+.topbar-end { margin-left: auto; align-items: center; }
+.tabs a, .topbar-end a {
+  display: flex; align-items: center; gap: .35rem;
+  color: var(--muted); border-bottom: 2px solid transparent;
+}
+.tabs a { height: 100%; }
+.tabs a:hover, .topbar-end a:hover { color: var(--text); text-decoration: none; }
+.tabs a[aria-current="page"], .topbar-end a[aria-current="page"] {
+  color: var(--text); border-bottom-color: var(--accent);
+}
+
+.badge {
+  min-width: 1.3em; padding: 0 .35em; border-radius: 999px;
+  background: var(--accent); color: var(--accent-text);
+  font-size: .75rem; line-height: 1.3em; text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- phone: bottom bar ------------------------------------------------------- */
+
+.bottombar { display: none; }
+
+@media (max-width: 700px) {
+  .topbar { display: none; }
+  .bottombar {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    position: fixed; inset: auto 0 0 0; z-index: 10;
+    height: calc(var(--bottombar-h) + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--surface); border-top: 1px solid var(--line);
+  }
+  .bottombar a {
+    display: flex; align-items: center; justify-content: center; gap: .35rem;
+    color: var(--muted); font-size: .95rem;
+  }
+  .bottombar a[aria-current="page"] { color: var(--accent); font-weight: 600; }
+  .bottombar a:hover { text-decoration: none; }
+  main { padding-bottom: calc(var(--bottombar-h) + env(safe-area-inset-bottom) + 1rem); }
+}
+
+/* --- page body ------------------------------------------------------------------ */
+
+main { padding: 1.25rem var(--gutter); max-width: 1280px; margin: 0 auto; }
+.page.narrow, .page.login { max-width: 28rem; }
+.page.login { margin: 12vh auto 0; }
+
+.flash {
+  margin: 0 0 1rem; padding: .6rem .8rem; border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+.flash-error { background: var(--error-soft); color: var(--error); }
+
+.link-list { list-style: none; padding: 0; margin: 0 0 1.5rem; }
+.link-list li { border-bottom: 1px solid var(--line); }
+.link-list a { display: block; padding: .9rem 0; color: var(--text); }
+
+/* --- forms -------------------------------------------------------------------------- */
+
+.form { display: grid; gap: 1rem; }
+.field { display: grid; gap: .3rem; }
+.field > span { font-size: .85rem; color: var(--muted); }
+.field input, .field select, .field textarea {
+  font: inherit; color: inherit; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius);
+  padding: .55rem .65rem; min-height: 40px;
+}
+.field input:focus, .field select:focus, .field textarea:focus {
+  outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent;
+}
+.field.invalid input { border-color: var(--error); }
+.error { color: var(--error); font-size: .85rem; }
+
+.button {
+  font: inherit; cursor: pointer; justify-self: start;
+  padding: .55rem 1rem; min-height: 40px; border-radius: var(--radius);
+  border: 1px solid var(--line); background: var(--surface); color: var(--text);
+}
+.button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.button:disabled, .htmx-request .button[type="submit"] { opacity: .6; cursor: progress; }
+.link-button {
+  font: inherit; cursor: pointer; border: 0; padding: 0;
+  background: none; color: var(--muted);
+}
+.link-button:hover { color: var(--text); }
+
+@media (max-width: 700px) {
+  .button, .field input, .field select { min-height: 44px; }  /* tap targets */
+  .page.login { margin-top: 8vh; }
+}

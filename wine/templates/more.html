@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page">
+  <h1>More</h1>
+  <ul class="link-list">
+    <li><a href="{{ url_for('pages.drink_soon') }}">Drink soon</a></li>
+    <li><a href="{{ url_for('pages.locations') }}">Locations</a></li>
+    <li><a href="{{ url_for('pages.add_wine') }}">Add wine</a></li>
+    <li><a href="{{ url_for('pages.settings') }}">Settings</a></li>
+  </ul>
+  <button class="button" hx-post="{{ url_for('pages.logout') }}">Log out</button>
+</section>
+{% endblock %}

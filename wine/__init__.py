@@ -23,7 +23,7 @@ def create_app(config_overrides: dict[str, Any] | None = None) -> Flask:
     app.json.ensure_ascii = False  # send "Grüner", not "Gr\u00fcner"
     register_error_handlers(app)
 
-    from wine import auth, db, security
+    from wine import auth, db, pages, security
     from wine.cli import register_cli
     from wine.migrate import db_cli
 
@@ -36,4 +36,5 @@ def create_app(config_overrides: dict[str, Any] | None = None) -> Flask:
     from wine.api import api_v1
 
     app.register_blueprint(api_v1)
+    pages.init_app(app)
     return app

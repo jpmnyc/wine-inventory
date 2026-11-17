@@ -17,9 +17,9 @@ end of task 7.2.
 
 | | |
 |---|---|
-| Done | Tasks **0.1 – 8.3**, **9.1 – 9.3** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
+| Done | Tasks **0.1 – 8.3**, **9.1 – 9.3**, **10.1** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
 | Remaining | Household access (`DEPLOY.md` §11; `wine.patrickmahoney.com` redirect done); off-site Hyper Backup (skipped for now, §9); then Phase 9 (backend additions for the UI) and Phase 10 (UI) in `TASKS.md`. UI designed 2026-11-16: `DESIGN.md` "User Interface". |
-| Tests | 597 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
+| Tests | 635 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
 | Repo | Private GitHub repo `jpmnyc/wine-inventory`, branch `main`. |
 | Tags | One annotated tag per task: `task-0.1` … `task-8.3` (no `task-4.2`; see 3.2). |
 | Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings → `0007` tasting date nullable → `0008` captures → `0009` stock counts. |
@@ -109,9 +109,10 @@ wine/
   config.py        everything from env (.env in dev)
   db.py            engine (SQLite pragmas, fold() function), Base, per-request session
   migrate.py       `flask db ...` → Alembic (no Flask-Migrate)
-  auth.py          shared password, protected-by-default, @public
+  auth.py          shared password, protected-by-default (API and pages), @public
   security.py      login rate limit, CSRF check, ProxyFix, nosniff
-  errors.py        exceptions → JSON {"error": {code, message, details}}
+  errors.py        exceptions → JSON {"error": {code, message, details}} under /api/,
+                   HTML (error page, or #flash for htmx) elsewhere
   exceptions.py    NotFoundError, ConflictError   (Flask-free)
   validation.py    ValidationError(field, message) + cleaners   (Flask-free)
   models/          SQLAlchemy 2 typed models; field rules via @validates,
@@ -120,6 +121,11 @@ wine/
   schemas/         Pydantic request/response models
   services/        business logic, Flask-free (take a Session)
   api/             thin blueprints: parse → call service → dump
+  pages/           server-rendered pages (Jinja + htmx): parse → service → render;
+                   common.py: full page vs. fragment, form errors (10.1)
+  templates/       base.html (top tabs / phone bottom bar), pages, `_*.html` partials
+  static/          app.css (light/dark tokens), app.js (`api()` for camera/upload
+                   flows), manifest.json + icons, vendor/htmx
   backup.py, integrity.py, alerts.py, maintenance.py, mail.py
                    maintenance commands, runnable without Flask
   maintenance_page.py  stdlib-only 503 server used when the startup check fails
@@ -199,7 +205,14 @@ timestamps ISO UTC with `Z`; state-changing requests without a JSON body send
   spoof `X-Forwarded-For`.
 - **CSRF** for a JSON API: state-changing requests need a JSON body or
   `X-Requested-With`; with `SameSite=Lax` that blocks cross-site form posts,
-  including login CSRF.
+  including login CSRF. Since 10.1 this covers page routes too: htmx sends
+  the header on every request (`hx-headers` on `<body>`), so the login form
+  and every other page form only work through htmx (a plain form post is
+  403).
+- **Pages are protected by default** like the API (10.1): signed-out page
+  visits redirect to `/login?next=…` (`next` must be a path on this site);
+  signed-out htmx calls get 401 + `HX-Redirect`. The login page and
+  `POST /api/v1/auth/login` share one rate-limit budget (`shared_limit`).
 
 ### Inventory behavior
 - **Tasting consumes a bottle atomically**: the decrement runs in SQL
@@ -358,6 +371,10 @@ Things that cost time or would have bitten in production — worth remembering.
   survive both ways; `test_0007_keeps_tastings_and_constraints` guards it.
 
 ---
+- **Test-only routes go in a fixture** (10.1): Flask refuses `app.get(...)`
+  once the app has handled a request, and `auth_client` already has (it logs
+  in). Register them in an `app` fixture override, as `tests/test_app.py` and
+  `tests/test_pages.py` do. Routes outside `/api/` now also need a login.
 
 ## 8. Deployment: what's built and what 8.2 – 8.3 must get right
 

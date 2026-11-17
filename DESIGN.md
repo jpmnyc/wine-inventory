@@ -292,10 +292,10 @@ Mockups (clickable, example data): https://claude.ai/artifact/BF8PpLuh4D1roJLjLk
   in services and models, so pages and API can't disagree. Validation errors
   re-render the form fragment with per-field messages.
 - CSRF: htmx sends `X-Requested-With` on every request (`hx-headers` on
-  `<body>`), which the existing check (task 2.2) accepts. That check, and the
-  login requirement (2.1), currently cover `/api/` paths only; both are
-  extended to page routes (login → redirect to the login page instead of 401).
-  No form ever posts without htmx.
+  `<body>`), which the existing check (task 2.2) accepts. That check and the
+  login requirement (2.1) cover page routes as well as `/api/` (signed-out
+  page visits redirect to the login page instead of a 401). No form ever
+  posts without htmx.
 - **JSON API from JS** only for work that is JavaScript by nature: camera
   capture, client-side photo resize and upload, barcode reading (vendored
   library), OCR, and barcode lookup.
@@ -411,7 +411,7 @@ or past their drink window.
 - Single shared password gates the live app (login page + session cookie).
 - Session cookie flagged `Secure`, `HttpOnly`, `SameSite=Lax`; CSRF protection
   on every state-changing request (JSON body or `X-Requested-With`, which htmx
-  sends; see task 2.2 — extended to page routes in task 10.1).
+  sends; tasks 2.2 and 10.1).
 - Login attempts rate-limited (Flask-Limiter) — cheap insurance if the app is
   ever exposed more widely.
 - Tailscale ACLs restrict tailnet access to the `wine` node's HTTPS port only

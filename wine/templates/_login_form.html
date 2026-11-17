@@ -1,0 +1,12 @@
+{#- Posted with htmx (which sends X-Requested-With); errors re-render this form. #}
+<form id="login-form" class="form" method="post" action="{{ url_for('pages.login_submit') }}"
+      hx-post="{{ url_for('pages.login_submit') }}" hx-swap="outerHTML">
+  <input type="hidden" name="next" value="{{ next }}">
+  <label class="field{% if errors.password %} invalid{% endif %}">
+    <span>Password</span>
+    <input type="password" name="password" autocomplete="current-password" autofocus required
+           {% if errors.password %}aria-invalid="true" aria-describedby="password-error"{% endif %}>
+    {% if errors.password %}<small id="password-error" class="error">{{ errors.password }}</small>{% endif %}
+  </label>
+  <button class="button primary" type="submit">Log in</button>
+</form>

@@ -23,21 +23,24 @@ def only_failed_logins(response) -> bool:
 
 
 def login_rate_limit(view):
-    for limit in reversed(LOGIN_LIMITS):
-        view = limiter.limit(limit, deduct_when=only_failed_logins)(view)
-    return view
+    """One shared budget for every login form: the API's and the login page's."""
+    return limiter.shared_limit(
+        ";".join(LOGIN_LIMITS), scope="login", deduct_when=only_failed_logins
+    )(view)
 
 
 def _check_csrf() -> None:
-    """Block cross-site form posts against the JSON API.
+    """Block cross-site form posts, against the JSON API and the pages alike.
 
     A plain HTML form on another site can only send form/multipart/text bodies
     and can't add custom headers without a CORS preflight (which we never
     allow). So requiring a JSON body *or* the X-Requested-With header — plus
     SameSite=Lax cookies — means a state-changing request came from our own
-    pages or a deliberate API client. Multipart uploads must send the header.
+    pages or a deliberate API client. Multipart uploads must send the header;
+    pages send it on every htmx request (hx-headers on <body>), and no page
+    form ever posts without htmx.
     """
-    if request.method not in STATE_CHANGING_METHODS or not request.path.startswith("/api/"):
+    if request.method not in STATE_CHANGING_METHODS:
         return
     if request.routing_exception is not None:
         return  # no view will run; let the 404/405 through unchanged

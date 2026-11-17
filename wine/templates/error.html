@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% set title = "Error" %}
+{% block content %}
+<section class="page narrow">
+  <h1>{{ status }}</h1>
+  <p>{{ message }}</p>
+  <p><a href="{{ url_for('pages.cellar') }}">Back to the cellar</a></p>
+</section>
+{% endblock %}
