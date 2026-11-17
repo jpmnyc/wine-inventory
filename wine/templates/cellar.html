@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page cellar">
+  <h1>{{ title }}</h1>
+  {#- The search box sits outside #results so typing never loses focus. The
+      other state rides along as inputs inside #results (form="cellar-search"). -#}
+  <form id="cellar-search" class="search" role="search" method="get" action="{{ state.path }}"
+        hx-get="{{ state.path }}" hx-target="#results" hx-select="#results" hx-swap="outerHTML"
+        hx-push-url="true" hx-include="[form='cellar-search']"
+        hx-trigger="input changed delay:250ms from:#q, search from:#q, submit">
+    <input id="q" name="q" type="search" value="{{ state.q }}" autocomplete="off" data-search
+           placeholder="Search producer, wine, region, grape, vintage" aria-label="Search the cellar">
+    <kbd aria-hidden="true">/</kbd>
+  </form>
+  {% include "_cellar_results.html" %}
+</section>
+{% endblock %}

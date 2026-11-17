@@ -167,6 +167,10 @@ def test_unassigned_location_listed_last(api, cellar):
         ({"q": "santa cruz"}, ["Ridge"]),  # matches region
         ({"q": "spain"}, ["López de Heredia"]),  # matches country
         ({"q": "%"}, []),  # wildcards are literal
+        ({"q": "syrah"}, ["Jamet"]),  # matches a grape
+        ({"q": "jamet 2015"}, ["Jamet"]),  # every word must match: producer + vintage
+        ({"q": "jamet 2010"}, []),
+        ({"q": "france merlot"}, ["Château Montrose"]),
         ({"vintage_min": 2012}, ["Jamet", "Ridge"]),  # NV excluded once a bound is set
         ({"vintage_max": 2010}, ["Château Montrose", "López de Heredia"]),
         ({"vintage_min": 2010, "vintage_max": 2015}, ["Château Montrose", "Jamet"]),
@@ -241,6 +245,14 @@ def test_bad_query_params(api, cellar, params, field):
 )
 def test_sort(api, cellar, sort, expected):
     assert names(api, sort=sort) == expected
+
+
+def test_sort_by_bottles_and_region(api, cellar):
+    assert names(api, sort="-bottles")[0] == "Château Montrose"  # 9 bottles
+    by_region = names(api, sort="region")
+    assert by_region[0] == "Krug"  # Champagne
+    assert by_region.index("Jamet") < by_region.index("Château Montrose")  # Côte… < Saint…
+    assert by_region[-1] == "Ridge"  # Santa Cruz Mountains
 
 
 def test_sort_added_newest_first(api, cellar, session):

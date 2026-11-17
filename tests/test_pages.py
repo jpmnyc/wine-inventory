@@ -1,9 +1,12 @@
 """The page shell (task 10.1): login for pages, CSRF on page routes, fragments, nav."""
 
+import re
+
 import pytest
 
 from wine.auth import safe_next
 from wine.errors import APIError
+from wine.migrate import upgrade
 from wine.models import Capture
 from wine.pages.common import form_errors
 from wine.validation import ValidationError
@@ -14,6 +17,8 @@ HTMX = {**XHR, "HX-Request": "true"}
 
 @pytest.fixture
 def app(app):
+    upgrade(app)  # pages read from the database
+
     # Test-only routes, registered before the app handles its first request.
     @app.post("/_test/conflict")
     def conflict():
@@ -59,7 +64,8 @@ def test_every_page_requires_login(app, client):
     ]
     assert pages, "no page routes found"
     for rule in pages:
-        resp = client.get(rule.rule)
+        path = re.sub(r"<[^>]+>", "1", rule.rule)  # fill path parameters
+        resp = client.get(path)
         assert resp.status_code == 302, rule.rule
         assert resp.headers["Location"].startswith("/login")
 

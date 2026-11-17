@@ -50,6 +50,16 @@ export function flash(message) {
   box.replaceChildren(p);
 }
 
+// GET forms (the Cellar search) leave unset fields out of the URL:
+// "/wines?q=ridge", not "/wines?q=ridge&country=&grape=".
+document.addEventListener("htmx:configRequest", (event) => {
+  if (event.detail.verb !== "get") return;
+  const data = event.detail.formData;
+  for (const name of new Set(data.keys())) {
+    if (data.getAll(name).every((value) => value === "")) data.delete(name);
+  }
+});
+
 // A new request clears the last error message.
 document.addEventListener("htmx:beforeRequest", () => {
   document.getElementById("flash")?.replaceChildren();
@@ -71,4 +81,37 @@ document.addEventListener("keydown", (event) => {
     search.focus();
     search.select?.();
   }
+});
+
+// Tables of rows that open a page (the Cellar): click a row, or move through
+// them with ↑/↓ (also from the search box) and open one with Enter.
+document.addEventListener("keydown", (event) => {
+  if (!["ArrowDown", "ArrowUp", "Enter"].includes(event.key)) return;
+  if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+  const table = document.querySelector("table[data-rows]");
+  if (!table) return;
+  const target = event.target;
+  const typing = target.closest?.("input, textarea, select, [contenteditable]");
+  if (typing && !target.matches("[data-search]")) return;
+  const rows = [...table.querySelectorAll("tbody tr[data-href]")];
+  if (!rows.length) return;
+  let index = rows.findIndex((row) => row.classList.contains("sel"));
+  if (event.key === "Enter") {
+    if (index < 0) return;  // nothing picked: Enter submits the search as usual
+    event.preventDefault();
+    location.assign(rows[index].dataset.href);
+    return;
+  }
+  event.preventDefault();
+  index = event.key === "ArrowDown" ? Math.min(index + 1, rows.length - 1) : Math.max(index - 1, 0);
+  rows.forEach((row) => row.classList.remove("sel"));
+  rows[index].classList.add("sel");
+  rows[index].scrollIntoView({ block: "nearest" });
+});
+
+document.addEventListener("click", (event) => {
+  const row = event.target.closest?.("tr[data-href]");
+  if (!row || event.target.closest("a, button, input, select, label")) return;
+  if (event.metaKey || event.ctrlKey) window.open(row.dataset.href, "_blank");
+  else location.assign(row.dataset.href);
 });

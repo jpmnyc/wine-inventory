@@ -1,0 +1,159 @@
+{#- Everything below the search box. Chips, sort headers and "Clear filters"
+    are links to the next state, loaded into #results (hx-boost); a full page
+    load gives the same result. -#}
+<div id="results" hx-target="#results" hx-select="#results" hx-swap="outerHTML">
+  {% for name, value in state.args().items() if name not in ("q", "country", "region", "grape", "stock") %}
+  <input type="hidden" name="{{ name }}" value="{{ value }}" form="cellar-search">
+  {% endfor %}
+
+  <div class="filters" hx-boost="true">
+    {% if facets.types.values()|sum or state.types %}
+    <div class="chipgroup" role="group" aria-label="Type">
+      <span class="chiplabel">Type</span>
+      {% for t in wine_types if facets.types[t] or t in state.types %}
+      <a class="chip{% if t in state.types %} on{% endif %}" href="{{ state.toggle_type(t) }}"
+         {% if t in state.types %}aria-current="true"{% endif %}>
+        <span class="dot t-{{ t }}"></span>{{ t|type_label }} <span class="n">{{ facets.types[t] }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if facets.drink_statuses.values()|sum or state.windows %}
+    <div class="chipgroup" role="group" aria-label="Drink window">
+      <span class="chiplabel">Window</span>
+      {% for w in window_order if facets.drink_statuses[w] or w in state.windows %}
+      <a class="chip{% if w in state.windows %} on{% endif %}" href="{{ state.toggle_window(w) }}"
+         {% if w in state.windows %}aria-current="true"{% endif %}>
+        {{- w|window_label }} <span class="n">{{ facets.drink_statuses[w] }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if facets.storage_units or state.unit %}
+    <div class="chipgroup" role="group" aria-label="Location">
+      <span class="chiplabel">Location</span>
+      {% for u in facets.storage_units %}
+      <a class="chip{% if u.id == state.unit %} on{% endif %}" href="{{ state.toggle_unit(u.id) }}"
+         {% if u.id == state.unit %}aria-current="true"{% endif %}>
+        {{- u.name }} <span class="n">{{ u.count }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  {#- Longer lists are selects; changing one submits the search form. -#}
+  <div class="selects">
+    <label class="select">
+      <span>Country</span>
+      <select name="country" form="cellar-search"
+              onchange="this.form.region && (this.form.region.value = ''); this.form.requestSubmit()">
+        <option value="">All</option>
+        {% for c in facets.countries %}
+        <option value="{{ c.name }}"{% if c.name == state.country %} selected{% endif %}>{{ c.name }} ({{ c.count }})</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% if state.country %}
+    <label class="select">
+      <span>Region</span>
+      <select name="region" form="cellar-search" onchange="this.form.requestSubmit()">
+        <option value="">All</option>
+        {% for r in facets.regions %}
+        <option value="{{ r.name }}"{% if r.name == state.region %} selected{% endif %}>{{ r.name }} ({{ r.count }})</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    <label class="select">
+      <span>Grape</span>
+      <select name="grape" form="cellar-search" onchange="this.form.requestSubmit()">
+        <option value="">All</option>
+        {% for g in facets.varietals %}
+        <option value="{{ g.id }}"{% if g.id == state.grape %} selected{% endif %}>{{ g.name }} ({{ g.count }})</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="check">
+      <input type="checkbox" name="stock" value="any" form="cellar-search"
+             {% if state.stock == "any" %}checked{% endif %} onchange="this.form.requestSubmit()">
+      Show wines with no bottles left
+    </label>
+  </div>
+
+  <p class="totals">
+    <span><strong>{{ totals.wines }}</strong> {{ "wine" if totals.wines == 1 else "wines" }}</span>
+    <span><strong>{{ totals.bottles }}</strong> {{ "bottle" if totals.bottles == 1 else "bottles" }}</span>
+    <span><strong>{{ totals.value_cents|money }}</strong> at purchase price</span>
+    {% if totals.bottles_not_found %}
+    <span class="note">{{ totals.bottles_not_found }} not found yet</span>
+    {% endif %}
+    {% if inbox_bottles %}
+    <a class="note" href="{{ url_for('pages.inbox') }}">+ {{ inbox_bottles }} in the Inbox, not yet processed</a>
+    {% endif %}
+    {% if state.filtered %}
+    <span hx-boost="true"><a class="clear" href="{{ state.cleared_url() }}">Clear filters</a></span>
+    {% endif %}
+  </p>
+
+  <div class="table-wrap">
+    <table class="wines" data-rows>
+      <thead hx-boost="true">
+        <tr>
+          <th class="col-dot"><span class="visually-hidden">Type</span></th>
+          {% for key, label, cls in [
+              ("producer", "Wine", ""), ("vintage", "Vintage", ""), ("region", "Region", "col-region"),
+              ("bottles", "Bottles", "num"), (None, "Location", "col-location"),
+              ("drink_to", "Drink window", "col-window"), ("value", "Value", "num col-value"),
+          ] %}
+          <th class="{{ cls }}"{% if key and state.sort_key == key %} aria-sort="{{ 'descending' if state.sort_descending else 'ascending' }}"{% endif %}>
+            {%- if key -%}
+            <a href="{{ state.sort_url(key) }}">{{ label }}
+              {%- if state.sort_key == key %}<span class="arrow">{{ "↓" if state.sort_descending else "↑" }}</span>{% endif -%}
+            </a>
+            {%- else %}{{ label }}{% endif -%}
+          </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for w in wines %}
+        <tr data-href="{{ url_for('pages.wine_detail', wine_id=w.id) }}"{% if not w.bottles_on_hand %} class="zero"{% endif %}>
+          <td class="col-dot"><span class="dot t-{{ w.wine_type }}" title="{{ w.wine_type|type_label }}"></span></td>
+          <td class="wine">
+            <a href="{{ url_for('pages.wine_detail', wine_id=w.id) }}"><span class="producer">{{ w.producer }}</span>
+            {%- if w.wine_name %} <span class="name">{{ w.wine_name }}</span>{% endif %}</a>
+            {#- On the phone the window column is hidden; the pill moves here. #}
+            <span class="pill p-{{ w.drink_status }} phone-only">{{ w.drink_status|window_label }}</span>
+          </td>
+          <td class="num-left">{{ w.vintage|vintage }}</td>
+          <td class="col-region">{{ w.region or "" }}{% if w.country %}<span class="muted">{{ " · " if w.region }}{{ w.country }}</span>{% endif %}</td>
+          <td class="num">
+            <strong>{{ w.bottles_on_hand }}</strong>
+            {%- if w.bottles_not_found %}<span class="muted" title="Not found in a stock count"> +{{ w.bottles_not_found }}?</span>{% endif %}
+          </td>
+          <td class="col-location">
+            {%- if w.locations -%}
+              {%- set first = w.locations[0] -%}
+              {{ first.storage_unit.name if first.storage_unit else "No location" }}
+              {%- if first.rack_number %} · {{ first.rack_number }}{% endif %}
+              {%- if w.locations|length > 1 %} <span class="muted">+{{ w.locations|length - 1 }}</span>{% endif %}
+            {%- endif -%}
+          </td>
+          <td class="col-window">
+            <span class="pill p-{{ w.drink_status }}">{{ w.drink_status|window_label }}</span>
+            <span class="years">{{ w.drink_from_year|window_years(w.drink_to_year) }}</span>
+          </td>
+          <td class="num col-value">{{ w.value_cents|money(blank_zero=True) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="empty">
+          {%- if state.filtered %}No wines match. Try fewer words, or clear the filters.
+          {%- else %}No wines yet. <a href="{{ url_for('pages.add_wine') }}">Add one</a>.{% endif -%}
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="keys muted"><kbd>/</kbd> search · <kbd>↑</kbd><kbd>↓</kbd> move · <kbd>Enter</kbd> open</p>
+</div>

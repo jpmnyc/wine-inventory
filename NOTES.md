@@ -17,9 +17,9 @@ end of task 7.2.
 
 | | |
 |---|---|
-| Done | Tasks **0.1 – 8.3**, **9.1 – 9.3**, **10.1** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
+| Done | Tasks **0.1 – 8.3**, **9.1 – 9.3**, **10.1 – 10.2** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
 | Remaining | Household access (`DEPLOY.md` §11; `wine.patrickmahoney.com` redirect done); off-site Hyper Backup (skipped for now, §9); then Phase 9 (backend additions for the UI) and Phase 10 (UI) in `TASKS.md`. UI designed 2026-11-16: `DESIGN.md` "User Interface". |
-| Tests | 635 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
+| Tests | 670 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
 | Repo | Private GitHub repo `jpmnyc/wine-inventory`, branch `main`. |
 | Tags | One annotated tag per task: `task-0.1` … `task-8.3` (no `task-4.2`; see 3.2). |
 | Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings → `0007` tasting date nullable → `0008` captures → `0009` stock counts. |
@@ -189,6 +189,9 @@ timestamps ISO UTC with `Z`; state-changing requests without a JSON body send
 - Search/filter ignore **case and accents** via a `fold()` SQL function
   (NFKD, drop combining marks, casefold) registered on every connection —
   SQLite's `LIKE`/`NOCASE` fold only ASCII.
+- The wine search (Cellar page and `GET /wines?q=`) matches **each word**
+  anywhere in producer, name, region, country, a grape or the vintage, so
+  "ridge 2019" finds the Ridge 2019 (10.2).
 - Duplicate names ignore case across all of Unicode ("GRÜNER VELTLINER" =
   "Grüner Veltliner") but **accents count** ("Rose" ≠ "Rosé"). Confirmed as
   wanted.
@@ -211,6 +214,11 @@ timestamps ISO UTC with `Z`; state-changing requests without a JSON body send
   403).
 - **The app is called CruControl** (page titles, top bar, login page,
   home-screen name); "Cellar" is only the name of the main tab.
+- **Cellar page state is the URL** (10.2): chips and sort headers are links
+  (htmx-boosted into `#results`), the search box and selects submit one GET
+  form; its other state rides in hidden inputs inside `#results` linked with
+  `form="cellar-search"`. app.js drops empty fields from htmx GETs so URLs
+  stay short.
 - **Pages are protected by default** like the API (10.1): signed-out page
   visits redirect to `/login?next=…` (`next` must be a path on this site);
   signed-out htmx calls get 401 + `HX-Redirect`. The login page and

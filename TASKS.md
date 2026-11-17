@@ -576,12 +576,26 @@ any order once the phase's first task is complete.
   SHA-256 from unpkg and jsDelivr). Icon: a 3×3 grid of circles (a rack, end
   on) on the accent color.
 
-### [ ] 10.2 Cellar table and Drink soon
+### [x] 10.2 Cellar table and Drink soon
 - `/wines` (and `/`): table, search, filter chips with counts, sortable
   headers, totals line; all state in the query string. Keyboard: `/`, ↑ ↓,
   Enter. `/drink-soon` presets the window filter.
 - **Done when:** filters, sort and search round-trip through the URL; tests
   render the page against a fixture cellar.
+- Settled in 10.2: chips for type, drink window and storage unit; country,
+  region (once a country is picked) and grape are selects with counts, since
+  they can be long lists. Counts leave out their own group's filter, so the
+  choices within a group don't hide each other. Search matches every word
+  separately across producer, name, region, country, grape and vintage
+  ("ridge 2019"); the JSON API's `q` got the same change. New sort keys
+  `region` and `bottles` (API too). URL parameters: `q`, `type`, `window`
+  (`any` = none, for Drink soon's preset), `unit`, `country`, `region`,
+  `grape`, `stock=any`, `sort`; empty ones are dropped. All matches are
+  shown, no paging (~500 wines). Money shows as whole dollars. Rows open
+  `/wines/<id>` (placeholder until 10.3; the side panel comes with it). On
+  the phone the region, location, value and window columns are hidden and
+  the window pill sits under the name. Services: `inventory.totals()` and
+  `inventory.facet_counts()`.
 
 ### [ ] 10.3 Wine detail
 - `/wines/<id>` page and the same content as a side panel from the table.
