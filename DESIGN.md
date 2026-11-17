@@ -1,6 +1,7 @@
 # Wine Inventory App — Design
 
-Status: **Draft, pending review.** Not yet implemented.
+Status: backend and JSON API built and deployed (tasks 0.1–8.3). UI designed
+(see "User Interface"), not yet built: tasks in Phases 9–10 of `TASKS.md`.
 
 ## Goals
 
@@ -123,14 +124,55 @@ even for the same wine bought at different times.
 - `purchase_date`, `purchase_price` (per bottle), `purchase_source` (optional)
 - `storage_unit_id` (FK), `rack_number`
 - `added_at`
+- `unaccounted_qty` (default 0), `unaccounted_since` (nullable): bottles of
+  this lot that a stock count couldn't find and that are still being looked
+  for. Not included in `quantity` (on the shelf).
 
 ### `tasting_events`
 Logging a bottle being drunk; decrements the associated lot's quantity.
 - `id`, `wine_id` (FK), `bottle_lot_id` (FK, optional)
-- `date`
+- `date` (nullable: a bottle found missing during a count and marked "drunk"
+  has no known date)
 - `rating` (0.0–5.0 in 0.5 steps, 5-star scale)
 - `notes` (text)
 - `photo_path` (nullable)
+
+### `captures` (the Inbox)
+A bottle (or several of the same) snapped on the phone, waiting to be turned
+into a wine + lot on the laptop. Kept out of `wines` so half-entered rows never
+need relaxed validation or filtering out of queries, the dashboard and alerts.
+- `id`, `photo_path` (nullable: a capture added by hand during a count has none)
+- `barcode` (nullable), `ocr_text` (nullable; filled in and cached the first
+  time the capture is opened for processing, not at capture time)
+- `quantity`, `storage_unit_id` (nullable), `rack_number` (nullable)
+- `producer`, `wine_name`, `vintage` (nullable; typed when adding a new wine
+  during a count)
+- `note` (free text, e.g. "Chambers St, $29"), `captured_at`
+
+Processing creates the wine (or picks an existing one) and the lot in one
+transaction, keeps the photo as the label photo, and deletes the capture.
+
+### Stock counts
+A count is a saved draft laid over the inventory: changes are recorded as they
+are made (from any device), and applied to the lots only when the count is
+finished. At most one count is open at a time.
+- `counts`: `id`, `started_at`, `finished_at` (null while open).
+- `count_changes`: `id`, `count_id`, `kind` (`missing` | `extra` | `placed`),
+  `lot_id`, `storage_unit_id` + `rack_number` (for `placed`), `quantity`,
+  `is_new_bottle` (a `placed` bottle not on record anywhere).
+  - `missing`: bottles not on their recorded rack → "Not found yet".
+  - `extra`: more bottles on a lot's rack than recorded.
+  - `placed`: a bottle found on another rack (or unit); taken from that lot's
+    not-found bottles, or a new bottle if `is_new_bottle`.
+- `count_racks`: `count_id`, `storage_unit_id`, `rack_number` — racks ticked
+  "Counted".
+
+Changes are stored as differences, not absolute counts, so a bottle opened on
+the phone in the middle of a count still combines correctly when it finishes.
+Finishing applies everything in one transaction; each bottle still not found
+is resolved as **keep looking** (moves to the lot's `unaccounted_qty`),
+**drunk** (a tasting with no date or rating, linked to the lot), or **gone**
+(gift, breakage, sale: just removed).
 
 ### Auth / settings
 - Single shared password, stored as a hash in local config (not in the DB).
@@ -138,31 +180,120 @@ Logging a bottle being drunk; decrements the associated lot's quantity.
 
 ### Derived values
 - Current cellar value = Σ (`bottle_lots.quantity` × `purchase_price`)
-- Total bottles on hand = Σ `bottle_lots.quantity`
+- Total bottles on hand = Σ `bottle_lots.quantity` (shown alongside bottles in
+  the Inbox and bottles not found yet, which are counted separately)
 - "Drink soon" / "past window" flags computed from `vintage` +
   `drink_from_year`/`drink_to_year` vs. the current year.
 
-## Pages
+## User Interface
 
-- **Dashboard** (`/`) — totals, drink-soon alerts, recently added.
-- **Inventory** (`/wines`) — browse/search/filter by type, region, varietal,
-  storage unit, vintage.
-- **Wine detail** (`/wines/<id>`) — full info, all lots (quantities +
-  locations), tasting history, drink-window status, "log a tasting" / "add
-  more" actions.
-- **Add Wine** (`/wines/new`) — manual form; also the landing point for the
-  barcode and OCR flows below (they prefill this same form).
-- **Scan Barcode** (`/scan/barcode`) — camera scan → UPC lookup → prefill.
-- **Scan Label** (`/scan/label`) — photo capture/upload → OCR → prefill +
-  raw text shown for manual copy-in.
-- **Log a Tasting** (`/wines/<id>/taste`) — decrement a lot, add rating/notes/photo.
-- **Storage Units** (`/storage`) — manage fridge/rack names.
-- **Varietals** (`/varietals`) — manage the grape list.
-- **Settings** (`/settings`) — password, alert email, "download backup".
+Mockups (clickable, example data): https://claude.ai/artifact/BF8PpLuh4D1roJLjLkkcN7
+
+### How it's used
+- **Laptop** for browsing, adding wines, processing the Inbox and stock counts.
+  ~500 wines, so search and filters are the main way around, not scrolling.
+- **Phone** mainly for two things: recording a bottle being opened, and
+  snapping labels of new bottles to process later. Everything else still works
+  on the phone, but isn't optimized for it.
+- Users are comfortable with technology; the UI can be dense and doesn't need
+  to explain itself at length.
+
+### Look
+- Clean, not wine-themed: system font stack (no web fonts), near-white /
+  near-black backgrounds, thin dividers rather than boxes, one blue-grey
+  accent. Dark mode follows the system setting from day one.
+- The only other colors are the small wine-type dots (red, white, rosé,
+  sparkling, dessert, fortified) and the drink-window pills (ready, drink
+  soon, past window, not yet).
+- Tabular numbers in tables; large tap targets on the phone.
+
+### Navigation
+- **Top tabs on the laptop:** Cellar · Drink soon · Inbox (count) · Locations ·
+  Add wine, with Settings at the right. Below ~700px the same links become a
+  **bottom bar** on the phone: Cellar · Capture · Inbox · More.
+- Every view has a real URL, including search, filter and sort state
+  (`/wines?type=red&unit=3&sort=-vintage`), so browser tabs, bookmarks and Back
+  all work.
+- Installable as a home-screen web app (manifest + icon, `display: standalone`).
+  No offline support.
+
+### Pages
+- **Cellar** (`/`, `/wines`) — a dense, sortable table: type dot · producer and
+  wine · vintage · region · bottles · location · drink window · value. Search
+  box always visible (`/` focuses it; ignores case and accents). Filter chips
+  above the table with counts (type, window status, storage unit, plus
+  country/region and grape). A totals line follows the current filter
+  (wines · bottles · value) and mentions bottles in the Inbox and not found
+  yet. Arrow keys move through rows, Enter opens one. Clicking a row opens the
+  wine in a side panel; `/wines/<id>` is the same content as a full page.
+- **Drink soon** (`/drink-soon`) — the Cellar table with the window filter set
+  to drink soon + past window.
+- **Wine detail** (`/wines/<id>`) — full info; lots with location, quantity,
+  price and an "Opened one" button each; not-found bottles; tasting history;
+  Add bottles; Edit.
+- **Add / edit wine** (`/wines/new`, `/wines/<id>/edit`) — one form. When
+  producer + vintage match an existing wine it offers "add bottles to that
+  wine" instead. Remembers the last storage unit and rack used. Barcode scan
+  and label photo/OCR prefill this same form.
+- **Inbox** (`/inbox`) — captures waiting to be processed. Opening one shows
+  the photo and the OCR text on the left and the Add form, prefilled, on the
+  right. Suggested matches (same barcode; same producer and vintage; same
+  wine, other vintage) appear above the form: an exact match turns it into one
+  click, "add N bottles to this wine"; another vintage copies grapes, region
+  and country. Also: discard.
+- **Locations** (`/locations`) — pick a storage unit; lots listed rack by rack.
+  This is where stock counts happen (see below).
+- **Settings** (`/settings`) — alert email and digest options, test email,
+  download backup, and management of storage units and grapes (`/storage`,
+  `/varietals`).
+- **Login** — password form.
+
+### Stock count (Locations)
+- Walk the racks of a unit. For each lot, **−** means a bottle isn't there: it
+  goes to a **Not found yet** panel (it may be on another rack or in another
+  unit, or may have been drunk; you can't know until the count is done).
+  **+** means one more than recorded.
+- **Found one here** on a rack: put a bottle from Not found yet on that rack;
+  or search the cellar for one that isn't missing (it's moved off its
+  recorded rack, or added as a new bottle if none is recorded); or **New wine,
+  not in the cellar**: producer, name, vintage, bottles → an Inbox capture
+  already assigned to this rack.
+- Tick each rack **Counted**; a progress bar per unit.
+- A count covers every unit and is saved on the server as you go, so it can
+  span several sessions and devices. **Finish count…** asks what happened to
+  each bottle still not found (keep looking / drunk / gone) and applies
+  everything at once; **Cancel count** throws the draft away.
+- Inbox bottles assigned to the unit are listed separately with a Process link.
+
+### Phone
+- **Opened one** (`/` on the phone): opens to search, with Drink soon and
+  Recently opened below. Tap a wine → where it is (unit and rack, large) → one
+  big **Opened one** button. If the wine is in several places, pick which
+  bottle. Then an optional half-star rating and note, Done, and Undo. A
+  normal case is three taps.
+- **Capture** (`/capture`): opens the camera. Snap the front label (a barcode
+  in the shot is read too), set bottles and location (both remembered for the
+  next shot), optional note, then **Save, next bottle** or **Save and
+  finish**. No typing needed. The photo is resized on the phone before upload;
+  OCR runs later, on the laptop.
+
+### Front-end approach
+- Jinja pages rendered by Flask, reading through the `services/` layer.
+- Writes go through the existing JSON API from small vanilla-JS helpers
+  (`fetch`), so validation, CSRF and atomicity stay in one tested place rather
+  than being duplicated in form handlers.
+- JS only where needed: table keyboard navigation, filter/sort state in the
+  URL, the side panel, Opened one, the Inbox form, the count screen, camera
+  capture with client-side resize, and barcode scanning (vendored library).
 
 ## Data Entry Flows
 
 - **Manual:** standard form.
+- **Quick capture (phone) → Inbox (laptop):** snap the label and set bottles
+  and location at the moment of buying or unloading; complete the details
+  later on the laptop. See `captures` and the Inbox page.
+- **During a stock count:** "New wine, not in the cellar" creates an Inbox
+  capture on that rack.
 - **Barcode:** client-side JS reads the barcode via camera → UPC sent to
   backend → best-effort lookup against a free UPC/product database to prefill
   producer/name → user completes the rest manually. Expect low hit rates for
@@ -278,6 +409,12 @@ or past their drink window.
   reviews/copies into fields).
 
 ## Open Questions for Review
+
+- htmx (one vendored file) for partial page updates such as Opened one and the
+  count screen, or hand-written `fetch` + DOM updates — decide in the first UI
+  task. Either way, no SPA framework.
+- Barcode scanning from a laptop webcam: support it or leave scanning to the
+  phone.
 
 - SMTP provider for alert emails (iCloud Mail vs. Gmail app password vs. other) — decide during implementation.
 - Tailscale household setup: number of users vs. free-plan limit → shared

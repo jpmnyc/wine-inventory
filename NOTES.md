@@ -18,7 +18,7 @@ end of task 7.2.
 | | |
 |---|---|
 | Done | Tasks **0.1 – 8.3** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
-| Remaining | Household access (`DEPLOY.md` §11; `wine.patrickmahoney.com` redirect done); off-site Hyper Backup (skipped for now, §9); then the UI phase. |
+| Remaining | Household access (`DEPLOY.md` §11; `wine.patrickmahoney.com` redirect done); off-site Hyper Backup (skipped for now, §9); then Phase 9 (backend additions for the UI) and Phase 10 (UI) in `TASKS.md`. UI designed 2026-11-16: `DESIGN.md` "User Interface". |
 | Tests | 517 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
 | Repo | Private GitHub repo `jpmnyc/wine-inventory`, branch `main`. |
 | Tags | One annotated tag per task: `task-0.1` … `task-8.3` (no `task-4.2`; see 3.2). |
@@ -396,5 +396,11 @@ Things that cost time or would have bitten in production — worth remembering.
   suggest defaults per type/region later).
 - Settings validation is deliberately loose for email; the test-email button
   is the real check.
-- The UI phase should call the `services/` layer directly from Jinja views
-  (and the JSON API from JS for scanning/uploads).
+- UI decisions (2026-11-16, `DESIGN.md` "User Interface"): Jinja pages read
+  through `services/`; all writes go through the JSON API from JS, so
+  validation and CSRF aren't duplicated in form handlers. Laptop-first table
+  for ~500 wines; the phone is for "Opened one" and quick label capture.
+- Captures live in their own table rather than as draft wines, so wine
+  validation, queries, the dashboard and alerts stay untouched.
+- Stock counts are server-side drafts stored as differences, not absolute
+  counts, so tastings logged mid-count still add up when it's finished.

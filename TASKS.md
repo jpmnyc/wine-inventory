@@ -1,6 +1,7 @@
-# Wine Inventory — Backend Task List
+# Wine Inventory — Task List
 
-Backend and JSON API only; UI comes later. See `DESIGN.md` for the full design.
+Phases 0–8: backend, JSON API and deployment (done). Phase 9: backend
+additions the UI needs. Phase 10: the UI. See `DESIGN.md` for the full design.
 
 Each task is small, builds only on earlier tasks, and ends in a working,
 tested state. Check boxes as you go. Tasks within a phase can mostly be done in
@@ -453,6 +454,122 @@ any order once the phase's first task is complete.
 
 ---
 
-## Later (UI phase — not now)
-- Server-rendered Jinja pages per `DESIGN.md` "Pages", calling the `services/`
-  layer directly (or the API from JS for scanner/upload flows).
+## Phase 9 — Backend additions for the UI (see DESIGN.md "Data Model")
+
+### [ ] 9.1 Tastings without a date
+- Migration `0007`: `tasting_events.date` becomes nullable. The API still
+  defaults an omitted date to today; an explicit `"date": null` means unknown
+  (POST and PATCH).
+- Undated tastings sort after dated ones in wine detail, the dashboard's
+  recent tastings and the digest.
+- **Done when:** tests cover creating, editing and listing undated tastings.
+
+### [ ] 9.2 Captures (the Inbox)
+- Migration `0008`: `captures` table per design.
+- `POST /api/v1/captures` (multipart: photo, quantity, storage unit, rack,
+  note, barcode — all but quantity optional; a capture with no photo needs a
+  producer). Photo handled like label photos (5.1).
+- `GET /api/v1/captures` (newest first), `GET/PATCH/DELETE /api/v1/captures/<id>`.
+  GET-by-id runs OCR on first open and caches `ocr_text` + the vintage guess.
+- Matches on GET-by-id: same barcode; same producer and vintage (folded);
+  same producer and wine name, other vintage.
+- `POST /api/v1/captures/<id>/process`: either `wine_id` (add a lot) or a
+  full wine body (create), plus the lot fields; one transaction; the photo
+  becomes the wine's label photo when it has none; the capture is deleted.
+- Dashboard and the inventory list report `inbox_bottles`; storage-unit
+  usage counts include captures assigned to the unit.
+- **Done when:** tests cover create (with and without a photo), lazy OCR,
+  each match type, processing both ways (and rollback on failure: no wine,
+  lot or orphaned file left behind), and delete removing the photo.
+
+### [ ] 9.3 Stock counts and not-found bottles
+- Migration `0009`: `counts`, `count_changes`, `count_racks`;
+  `bottle_lots.unaccounted_qty` (CHECK ≥ 0) and `unaccounted_since`.
+- At most one open count (partial unique index on `finished_at IS NULL`).
+- `GET /api/v1/counts/current` (open count with changes, ticked racks, and
+  per-lot "expected now" numbers, or `null`); `POST /api/v1/counts`
+  (start; 409 if one is open); `DELETE /api/v1/counts/current` (cancel).
+- `POST /api/v1/counts/current/changes`, `DELETE …/changes/<id>`;
+  `PUT/DELETE /api/v1/counts/current/racks/<unit_id>/<rack>`.
+- `POST /api/v1/counts/current/finish` with a resolution (`keep` | `drunk` |
+  `gone`) for each lot with bottles still not found; one transaction. `drunk`
+  logs undated tastings linked to the lot without decrementing again; `keep`
+  sets `unaccounted_qty` / `unaccounted_since`; placed bottles join an existing
+  lot of that wine on the target rack or split into a new lot (same price and
+  purchase info).
+- Bottles already not found from an earlier count can be placed or resolved
+  in a later one.
+- Lot, wine-detail, inventory and dashboard responses include not-found
+  bottles (kept out of `quantity` and value).
+- **Done when:** tests cover each change kind, cancel, finish with every
+  resolution, a lot split, a tasting logged mid-count (deltas still add up),
+  and the one-open-count rule.
+
+---
+
+## Phase 10 — UI (see DESIGN.md "User Interface")
+
+### [ ] 10.1 Page shell
+- Base Jinja layout: top tabs on the laptop, bottom bar on the phone, from
+  one stylesheet; CSS color tokens for light and dark; system fonts.
+- Login and logout pages; non-API pages redirect to login when signed out.
+- Small JS module for calling the JSON API (CSRF header, error display).
+- Web manifest + icons (home-screen install).
+- Decide htmx vs. hand-written `fetch` (DESIGN.md open question).
+- **Done when:** signed-in navigation works between empty placeholder pages
+  on a laptop and a phone; tests cover the login redirect.
+
+### [ ] 10.2 Cellar table and Drink soon
+- `/wines` (and `/`): table, search, filter chips with counts, sortable
+  headers, totals line; all state in the query string. Keyboard: `/`, ↑ ↓,
+  Enter. `/drink-soon` presets the window filter.
+- **Done when:** filters, sort and search round-trip through the URL; tests
+  render the page against a fixture cellar.
+
+### [ ] 10.3 Wine detail
+- `/wines/<id>` page and the same content as a side panel from the table.
+- Opened one per lot (with Undo), tasting history, edit/delete a tasting,
+  not-found bottles shown.
+- **Done when:** opening a bottle from the page updates counts without a full
+  reload.
+
+### [ ] 10.4 Add and edit wine
+- One form for `/wines/new` and `/wines/<id>/edit`; blends; first lot on add;
+  Add bottles (new lot) from detail. Duplicate check offers adding to the
+  existing wine. Remembers the last unit and rack.
+- Label photo upload with client-side resize; OCR panel; barcode lookup.
+- **Done when:** a wine can be added by hand, from a label photo, and from a
+  barcode, and edited.
+
+### [ ] 10.5 Inbox
+- `/inbox`: capture list, photo + OCR text beside the prefilled form, matches,
+  add-to-existing, create, discard.
+- **Done when:** each capture shape from 9.2's tests can be processed from
+  the page.
+
+### [ ] 10.6 Locations and stock count
+- `/locations`: units with counts, racks, −/+ per lot, Not found yet panel,
+  Found one here (from not-found, from cellar search, or new wine → Inbox),
+  Counted ticks and progress, Finish count with resolutions, Cancel count.
+- **Done when:** a count started on one device can be continued on another
+  and finished.
+
+### [ ] 10.7 Phone: Opened one
+- Phone home: search, Drink soon, Recently opened; wine view with locations;
+  Opened one; lot choice when needed; optional half-star rating and note;
+  Undo.
+- **Done when:** the three-tap path works on an iPhone over Tailscale.
+
+### [ ] 10.8 Phone: Capture
+- `/capture`: camera input, client-side resize, barcode read from the photo
+  (vendored library), bottles and location remembered between shots, Save
+  and next / Save and finish.
+- **Done when:** a mixed case can be captured on the phone and appears in the
+  laptop Inbox.
+
+### [ ] 10.9 Settings and reference data
+- `/settings`: alert email and digest options, test email, download backup;
+  `/storage` and `/varietals` management (usage counts, delete disabled when
+  in use).
+- **Done when:** everything the Settings API exposes can be changed from the
+  page.
