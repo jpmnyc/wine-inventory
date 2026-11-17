@@ -49,6 +49,8 @@ def test_create_and_get_lot(api, setup):
         "storage_unit": {"id": setup["fridge"], "name": "SubZero"},
         "rack_number": "3",
         "added_at": lot["added_at"],
+        "unaccounted_qty": 0,
+        "unaccounted_since": None,
     }
     assert lot["added_at"].endswith("Z")
     assert api.get(lot_url(lot["id"])).get_json() == lot

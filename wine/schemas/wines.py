@@ -58,6 +58,8 @@ class LotOut(ResponseModel):
     storage_unit: StorageUnitRef | None
     rack_number: str | None
     added_at: UTCDateTime
+    unaccounted_qty: int  # not found in a stock count, still looked for (not in quantity)
+    unaccounted_since: date | None
 
 
 class TastingOut(ResponseModel):
@@ -86,6 +88,7 @@ class WineOut(ResponseModel):
     notes: str | None
     label_photo_url: str | None
     bottles_on_hand: int
+    bottles_not_found: int  # Σ lots' unaccounted_qty
     varietals: list[BlendItemOut]
     lots: list[LotOut]
     tastings: list[TastingOut]  # newest first
@@ -112,6 +115,7 @@ class WineListItemOut(ResponseModel):
     drink_to_year: int | None
     drink_status: str
     bottles_on_hand: int
+    bottles_not_found: int  # not found in a stock count, still looked for
     value_cents: int  # Σ quantity × purchase price; lots without a price count as 0
     varietals: list[str]
     locations: list[LocationOut]  # stocked lots grouped by storage unit + rack

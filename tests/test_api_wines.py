@@ -108,6 +108,8 @@ def test_detail_includes_lots_tastings_and_bottle_count(api, session):
         "storage_unit": {"id": fridge.id, "name": "SubZero"},
         "rack_number": "2",
         "added_at": got["lots"][0]["added_at"],
+        "unaccounted_qty": 0,
+        "unaccounted_since": None,
     }
     assert got["lots"][1]["storage_unit"] is None
     assert [(t["date"], t["rating"]) for t in got["tastings"]] == [

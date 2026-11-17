@@ -17,12 +17,12 @@ end of task 7.2.
 
 | | |
 |---|---|
-| Done | Tasks **0.1 – 8.3**, **9.1 – 9.2** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
+| Done | Tasks **0.1 – 8.3**, **9.1 – 9.3** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
 | Remaining | Household access (`DEPLOY.md` §11; `wine.patrickmahoney.com` redirect done); off-site Hyper Backup (skipped for now, §9); then Phase 9 (backend additions for the UI) and Phase 10 (UI) in `TASKS.md`. UI designed 2026-11-16: `DESIGN.md` "User Interface". |
-| Tests | 559 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
+| Tests | 597 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
 | Repo | Private GitHub repo `jpmnyc/wine-inventory`, branch `main`. |
 | Tags | One annotated tag per task: `task-0.1` … `task-8.3` (no `task-4.2`; see 3.2). |
-| Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings → `0007` tasting date nullable → `0008` captures. |
+| Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings → `0007` tasting date nullable → `0008` captures → `0009` stock counts. |
 
 ### Working agreements
 - Each task ends with: box checked in `TASKS.md` → one commit (`Task X.Y: …`)
@@ -148,6 +148,7 @@ API, and the maintenance commands all share one implementation.
 | Backup | `GET /backup/download` |
 | Settings | `GET/PATCH /settings`, `POST /settings/test-email` |
 | Inbox | `GET/POST /captures`, `GET/PATCH/DELETE /captures/<id>`, `POST /captures/<id>/process` |
+| Stock counts | `GET/DELETE /counts/current`, `POST /counts`, `POST /counts/current/changes`, `DELETE /counts/current/changes/<id>`, `PUT /counts/current/racks`, `POST /counts/current/finish` |
 
 Conventions: JSON in/out; errors `{"error": {"code", "message", "details"}}`,
 validation details as `details.fields = {field: message}`; lists return
@@ -214,6 +215,10 @@ timestamps ISO UTC with `Z`; state-changing requests without a JSON body send
   lot with the same `build_wine` / `build_lot` the normal endpoints use, all
   in one commit; the photo file is reused as the label photo, never copied.
   Inbox bottles are reported beside the totals, never inside them.
+- **Stock counts** (9.3) are a server-side draft of differences (missing /
+  extra / placed), applied in one transaction at finish. A lot's
+  `unaccounted_qty` holds bottles still being looked for after a count; it's
+  outside `quantity` and value, and reported separately.
 - **Drink status** (`unknown / not_ready / ready / drink_soon / past`) is
   year-granular; horizon is the `drink_soon_years` setting (default 1). The
   SQL filter is a twin of the Python function; a test checks they agree for
@@ -337,6 +342,17 @@ Things that cost time or would have bitten in production — worth remembering.
   annotated assignment evaluates the right-hand side and assigns it *before*
   evaluating the annotation, so `date` there is the column and `date | None`
   calls the column's `|` operator. Use `dt.date` (`import datetime as dt`).
+- **SQLite DDL isn't transactional here** (0009): the driver commits each
+  `CREATE` / `DROP` on its own, so a migration that fails halfway leaves
+  partial state behind (a stray `_alembic_tmp_*` table, say). Test every
+  migration both ways against a database with data before deploying.
+- **A parent table can't be rebuilt with foreign keys on** (0009): rebuilding
+  `bottle_lots` (batch mode) drops it while tastings point at it → FOREIGN
+  KEY constraint failed. `PRAGMA defer_foreign_keys` doesn't help: it's
+  cleared before the rebuild runs, see above. So 0009 uses plain
+  `ADD COLUMN` / native `DROP COLUMN` (SQLite 3.35+), and `unaccounted_qty`
+  has no DB CHECK, because a column used by a CHECK can't be dropped without
+  a rebuild. `test_0009_up_and_down_with_tastings_present` guards it.
 - **SQLite batch migrations rebuild the table** (0007): Alembic copies rows and
   re-creates constraints from reflection. Checked the CHECK and composite FK
   survive both ways; `test_0007_keeps_tastings_and_constraints` guards it.

@@ -182,6 +182,7 @@ def _item(wine: Wine, bottles: int, value: int, today: date, soon_years: int) ->
             wine.drink_from_year, wine.drink_to_year, today, soon_years
         ).value,
         "bottles_on_hand": bottles,
+        "bottles_not_found": sum(lot.unaccounted_qty for lot in wine.lots),
         "value_cents": value,
         "varietals": [wv.varietal.name for wv in wine.varietals],
         "locations": sorted(

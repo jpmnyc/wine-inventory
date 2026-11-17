@@ -16,7 +16,7 @@ RECENT_LIMIT = 10
 
 
 def _totals(session: Session) -> dict[str, int]:
-    bottles, value, unpriced = session.execute(
+    bottles, value, unpriced, not_found = session.execute(
         select(
             func.coalesce(func.sum(BottleLot.quantity), 0),
             func.coalesce(
@@ -25,6 +25,7 @@ def _totals(session: Session) -> dict[str, int]:
             func.coalesce(
                 func.sum(BottleLot.quantity).filter(BottleLot.purchase_price_cents.is_(None)), 0
             ),
+            func.coalesce(func.sum(BottleLot.unaccounted_qty), 0),
         )
     ).one()
     wines_in_stock = session.scalar(
@@ -41,6 +42,7 @@ def _totals(session: Session) -> dict[str, int]:
         "unpriced_bottles": unpriced,  # so the UI can say "value excludes N bottles"
         "wines_in_stock": wines_in_stock or 0,
         "inbox_bottles": inbox_bottles(session),  # captured, not yet processed
+        "not_found_bottles": not_found,  # missing in a stock count, still looked for
     }
 
 

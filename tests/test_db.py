@@ -97,3 +97,40 @@ def test_0007_keeps_tastings_and_constraints(app):
     assert "date DATE," in ddl  # nullable now
 
     command.downgrade(cfg, "0006")  # undated rows would get today's date; none here
+
+
+def test_0009_up_and_down_with_tastings_present(app):
+    """0009 adds lot columns without rebuilding bottle_lots (tastings point at it)."""
+    cfg = alembic_config(app)
+    command.upgrade(cfg, "0008")
+    path = db_path(app.config["DATA_DIR"])
+    conn = sqlite3.connect(path)
+    conn.executescript(
+        """
+        INSERT INTO wines (id, producer, wine_type, volume_ml) VALUES (1, 'Ridge', 'red', 750);
+        INSERT INTO bottle_lots (id, wine_id, quantity) VALUES (1, 1, 2);
+        INSERT INTO tasting_events (wine_id, bottle_lot_id, date) VALUES (1, 1, '2025-01-02');
+        """
+    )
+    conn.commit()
+    conn.close()
+
+    command.upgrade(cfg, "head")
+    conn = sqlite3.connect(path)
+    try:
+        assert conn.execute("SELECT unaccounted_qty FROM bottle_lots").fetchall() == [(0,)]
+    finally:
+        conn.close()
+
+    command.downgrade(cfg, "0008")
+    conn = sqlite3.connect(path)
+    try:
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(bottle_lots)")}
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        tastings = conn.execute("SELECT bottle_lot_id FROM tasting_events").fetchall()
+    finally:
+        conn.close()
+    assert "unaccounted_qty" not in columns and "unaccounted_since" not in columns
+    assert not tables & {"counts", "count_changes", "count_racks"}
+    assert not any(t.startswith("_alembic_tmp") for t in tables)
+    assert tastings == [(1,)]

@@ -503,7 +503,7 @@ any order once the phase's first task is complete.
   processing is one transaction. The integrity check counts capture photos
   as referenced.
 
-### [ ] 9.3 Stock counts and not-found bottles
+### [x] 9.3 Stock counts and not-found bottles
 - Migration `0009`: `counts`, `count_changes`, `count_racks`;
   `bottle_lots.unaccounted_qty` (CHECK ≥ 0) and `unaccounted_since`.
 - At most one open count (partial unique index on `finished_at IS NULL`).
@@ -525,6 +525,22 @@ any order once the phase's first task is complete.
 - **Done when:** tests cover each change kind, cancel, finish with every
   resolution, a lot split, a tasting logged mid-count (deltas still add up),
   and the one-open-count rule.
+- Settled in 9.3: one open count via a UNIQUE, nullable `counts.is_open`
+  (TRUE while open, NULL once finished) — a partial unique index on
+  `finished_at IS NULL` doesn't work because NULLs never clash. Racks are
+  ticked with `PUT /counts/current/racks` `{storage_unit_id, rack_number,
+  counted}` (rack names are free text, so not in the path). Resolutions are
+  a list `[{lot_id, resolution}]`; lots left out keep looking. Actions with
+  no open count → 409; `GET /counts/current` → `{"count": null}`. Each
+  change call returns the whole count. Guards: can't mark more missing than
+  on the shelf, place more than not found, or undo a change later ones rely
+  on (409). A bottle marked missing and then logged as opened isn't taken
+  off twice (clamped at finish). "Drunk" tastings carry the note "Not found
+  during a stock count." A lot or storage unit used by an open count can't
+  be deleted (409). No DB CHECK on `unaccounted_qty` (see `NOTES.md` §7);
+  the model validator enforces ≥ 0. Responses gain `unaccounted_qty` /
+  `unaccounted_since` on lots, `bottles_not_found` on wines and inventory
+  items, `not_found_bottles` in dashboard totals.
 
 ---
 

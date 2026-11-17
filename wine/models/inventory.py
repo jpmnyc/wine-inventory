@@ -14,6 +14,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
@@ -62,6 +63,13 @@ class BottleLot(Base):
     added_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.current_timestamp()
     )
+    # Bottles a stock count couldn't find and that are still being looked for
+    # ("keep looking"). Not part of `quantity`, which is what's on the shelf.
+    # No DB CHECK (>= 0): see migration 0009; the validator below enforces it.
+    unaccounted_qty: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    unaccounted_since: Mapped[dt.date | None] = mapped_column(Date)
 
     wine: Mapped["Wine"] = relationship(back_populates="lots")  # noqa: F821
     storage_unit: Mapped[StorageUnit | None] = relationship(lazy="joined")
@@ -79,6 +87,12 @@ class BottleLot(Base):
             # In-SQL arithmetic (quantity = quantity - 1) used for race-free
             # tastings; the quantity >= 0 CHECK constraint guards the result.
             return value
+        return check_int_range(value, key, 0, MAX_QUANTITY)
+
+    @validates("unaccounted_qty")
+    def _v_unaccounted(self, key, value):
+        if value is None:
+            raise ValidationError(key, "is required")
         return check_int_range(value, key, 0, MAX_QUANTITY)
 
     @validates("purchase_price_cents")

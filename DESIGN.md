@@ -159,7 +159,8 @@ transaction, keeps the photo as the label photo, and deletes the capture.
 A count is a saved draft laid over the inventory: changes are recorded as they
 are made (from any device), and applied to the lots only when the count is
 finished. At most one count is open at a time.
-- `counts`: `id`, `started_at`, `finished_at` (null while open).
+- `counts`: `id`, `started_at`, `finished_at` (null while open), `is_open`
+  (TRUE while open, NULL once finished; UNIQUE, so at most one is open).
 - `count_changes`: `id`, `count_id`, `kind` (`missing` | `extra` | `placed`),
   `lot_id`, `storage_unit_id` + `rack_number` (for `placed`), `quantity`,
   `is_new_bottle` (a `placed` bottle not on record anywhere).

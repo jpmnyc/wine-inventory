@@ -53,6 +53,7 @@ def test_totals(api, cellar):
         "unpriced_bottles": 2,
         "wines_in_stock": 4,
         "inbox_bottles": 0,
+        "not_found_bottles": 0,
     }
 
 
@@ -138,6 +139,7 @@ def test_empty_cellar(api):
             "unpriced_bottles": 0,
             "wines_in_stock": 0,
             "inbox_bottles": 0,
+            "not_found_bottles": 0,
         },
         "by_type": [],
         "by_storage_unit": [],

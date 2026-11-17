@@ -142,6 +142,7 @@ def wine_detail(wine: Wine, today: date, soon_years: int = DEFAULT_SOON_YEARS) -
             wine.drink_from_year, wine.drink_to_year, today, soon_years
         ).value,
         bottles_on_hand=sum(lot.quantity for lot in wine.lots),
+        bottles_not_found=sum(lot.unaccounted_qty for lot in wine.lots),
         varietals=[
             {"varietal_id": wv.varietal_id, "name": wv.varietal.name, "percentage": wv.percentage}
             for wv in wine.varietals

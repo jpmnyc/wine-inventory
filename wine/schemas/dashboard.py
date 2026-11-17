@@ -10,6 +10,7 @@ class TotalsOut(ResponseModel):
     unpriced_bottles: int  # bottles left out of value_cents (no price recorded)
     wines_in_stock: int
     inbox_bottles: int  # captured on the phone, not yet processed (not in bottles)
+    not_found_bottles: int  # missing in a stock count, still looked for (not in bottles)
 
 
 class TypeCountOut(ResponseModel):
