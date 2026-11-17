@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wine inventory — maintenance</title>
+<title>CruControl — maintenance</title>
 <style>
   body { font: 16px/1.5 system-ui, sans-serif; color: #222;
          max-width: 34rem; margin: 15vh auto; padding: 0 1rem; }
@@ -22,7 +22,7 @@ PAGE = """<!doctype html>
   code { background: #f3f0f1; padding: 0 .25rem; border-radius: 3px; }
 </style></head>
 <body>
-  <h1>The wine inventory is offline for maintenance</h1>
+  <h1>CruControl is offline for maintenance</h1>
   <p>The app found a problem with its database when it started and stopped to
   protect your data. Nothing has been deleted.</p>
   <p>An alert email has been sent with details. Once the database is restored,

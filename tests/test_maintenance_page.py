@@ -34,7 +34,7 @@ def test_html_page(server):
     assert code == 503
     assert headers["Content-Type"].startswith("text/html")
     assert headers["Retry-After"] == "3600"
-    assert b"offline for maintenance" in body
+    assert b"<h1>CruControl is offline for maintenance</h1>" in body
 
 
 @pytest.mark.parametrize("method", ["GET", "POST", "DELETE"])
