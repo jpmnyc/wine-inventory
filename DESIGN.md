@@ -143,9 +143,11 @@ A bottle (or several of the same) snapped on the phone, waiting to be turned
 into a wine + lot on the laptop. Kept out of `wines` so half-entered rows never
 need relaxed validation or filtering out of queries, the dashboard and alerts.
 - `id`, `photo_path` (nullable: a capture added by hand during a count has none)
-- `barcode` (nullable), `ocr_text` (nullable; filled in and cached the first
-  time the capture is opened for processing, not at capture time)
-- `quantity`, `storage_unit_id` (nullable), `rack_number` (nullable)
+- `barcode` (nullable; 14-digit GTIN), `ocr_text` + `vintage_guess`
+  (nullable; filled in and cached the first time the capture is opened for
+  processing, not at capture time)
+- `quantity` (default 1), `storage_unit_id` (nullable; cleared if the unit is
+  deleted), `rack_number` (nullable)
 - `producer`, `wine_name`, `vintage` (nullable; typed when adding a new wine
   during a count)
 - `note` (free text, e.g. "Chambers St, $29"), `captured_at`

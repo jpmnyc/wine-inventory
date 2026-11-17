@@ -172,10 +172,15 @@ class VerifyReport:
 def _referenced_photos(db: Path) -> set[str]:
     conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=30)
     try:
-        rows = conn.execute(
+        sql = (
             "SELECT label_photo_path FROM wines WHERE label_photo_path IS NOT NULL "
             "UNION SELECT photo_path FROM tasting_events WHERE photo_path IS NOT NULL"
-        ).fetchall()
+        )
+        # captures arrived in 0008; a database restored from an older backup may
+        # not have the table until it's migrated.
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'captures'").fetchone():
+            sql += " UNION SELECT photo_path FROM captures WHERE photo_path IS NOT NULL"
+        rows = conn.execute(sql).fetchall()
     finally:
         conn.close()
     return {Path(r[0]).name for r in rows}

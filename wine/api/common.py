@@ -38,6 +38,15 @@ def parse_body[M: pydantic.BaseModel](model: type[M]) -> M:
         raise validation_failed(_field_errors(exc)) from None
 
 
+def parse_form[M: pydantic.BaseModel](model: type[M]) -> M:
+    """Validate multipart form fields against `model`; empty fields count as absent."""
+    data = {k: v for k, v in request.form.to_dict().items() if v.strip() != ""}
+    try:
+        return model.model_validate(data)
+    except pydantic.ValidationError as exc:
+        raise validation_failed(_field_errors(exc)) from None
+
+
 def parse_query[M: pydantic.BaseModel](model: type[M]) -> M:
     """Validate query-string args against `model`; 400 with per-parameter messages."""
     try:

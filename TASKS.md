@@ -470,7 +470,7 @@ any order once the phase's first task is complete.
   today's date.
 - **Done when:** tests cover creating, editing and listing undated tastings.
 
-### [ ] 9.2 Captures (the Inbox)
+### [x] 9.2 Captures (the Inbox)
 - Migration `0008`: `captures` table per design.
 - `POST /api/v1/captures` (multipart: photo, quantity, storage unit, rack,
   note, barcode — all but quantity optional; a capture with no photo needs a
@@ -487,6 +487,21 @@ any order once the phase's first task is complete.
 - **Done when:** tests cover create (with and without a photo), lazy OCR,
   each match type, processing both ways (and rollback on failure: no wine,
   lot or orphaned file left behind), and delete removing the photo.
+- Settled in 9.2: `quantity` defaults to 1 (the phone's usual case). POST
+  takes multipart (photo + form fields; empty fields ignored) or JSON (no
+  photo). Barcodes are stored as 14-digit GTINs. Capture → storage unit is
+  `ON DELETE SET NULL` (a location hint never blocks deleting a unit); usage
+  counts gain `inbox_bottle_count`. GET-by-id returns `ocr.status`
+  (`done` / `no_photo` / `unavailable` — failures aren't cached) and up to 5
+  `matches`, each `same_wine` (vintage agrees; NV with NV) or `other_vintage`,
+  `matched_on` `barcode` or `name`; label-text matching needs the producer
+  (and the wine's name, if it has one) as whole words. Processing copies the
+  capture's barcode to a wine that has none, keeps the photo as the label
+  photo when the wine has none (else deletes it), returns `{wine, lot}`. The
+  list response also has `bottles`; `GET /wines` has `inbox_bottles`. Wine
+  and lot creation split into `build_wine` / `build_lot` (no commit) so
+  processing is one transaction. The integrity check counts capture photos
+  as referenced.
 
 ### [ ] 9.3 Stock counts and not-found bottles
 - Migration `0009`: `counts`, `count_changes`, `count_racks`;

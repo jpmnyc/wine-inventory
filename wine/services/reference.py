@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from wine.exceptions import ConflictError, NotFoundError
-from wine.models import BottleLot, StorageUnit, Varietal, WineVarietal
+from wine.models import BottleLot, Capture, StorageUnit, Varietal, WineVarietal
 from wine.models.reference import normalize_name
 from wine.services.search import contains
 
@@ -35,8 +35,19 @@ def _storage_usage(session: Session, ids: list[int]) -> dict[int, Usage]:
         .group_by(BottleLot.storage_unit_id)
     )
     found = {sid: (lots, bottles) for sid, lots, bottles in rows}
+    inbox = dict(
+        session.execute(
+            select(Capture.storage_unit_id, func.sum(Capture.quantity))
+            .where(Capture.storage_unit_id.in_(ids))
+            .group_by(Capture.storage_unit_id)
+        ).all()
+    )
     return {
-        i: {"lot_count": found.get(i, (0, 0))[0], "bottle_count": found.get(i, (0, 0))[1]}
+        i: {
+            "lot_count": found.get(i, (0, 0))[0],
+            "bottle_count": found.get(i, (0, 0))[1],
+            "inbox_bottle_count": inbox.get(i, 0),
+        }
         for i in ids
     }
 

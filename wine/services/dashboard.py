@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from wine.models import BottleLot, StorageUnit, TastingEvent, Wine, WineType
+from wine.services.captures import inbox_bottles
 from wine.services.drink_window import DEFAULT_SOON_YEARS, DrinkStatus
 from wine.services.inventory import WineFilters, search_wines
 
@@ -39,6 +40,7 @@ def _totals(session: Session) -> dict[str, int]:
         "value_cents": value,
         "unpriced_bottles": unpriced,  # so the UI can say "value excludes N bottles"
         "wines_in_stock": wines_in_stock or 0,
+        "inbox_bottles": inbox_bottles(session),  # captured, not yet processed
     }
 
 

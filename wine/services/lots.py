@@ -48,10 +48,8 @@ def get_lot(session: Session, lot_id: int) -> BottleLot:
     return _get_lot(session, lot_id)
 
 
-def create_lot(session: Session, wine_id: int, fields: dict[str, Any]) -> BottleLot:
-    wine = session.get(Wine, wine_id)
-    if wine is None:
-        raise NotFoundError("wine", wine_id)
+def build_lot(session: Session, wine: Wine, fields: dict[str, Any]) -> BottleLot:
+    """A new lot added to the session but not committed (shared with Inbox processing)."""
     if fields.get("quantity") is None or fields["quantity"] < 1:
         # 0 is allowed later (a finished lot kept for history), not on purchase.
         raise ValidationError("quantity", "must be at least 1 for a new lot")
@@ -60,6 +58,14 @@ def create_lot(session: Session, wine_id: int, fields: dict[str, Any]) -> Bottle
     # doesn't cascade a new object into the session via the wine backref.
     session.add(lot)
     _apply(session, lot, fields)
+    return lot
+
+
+def create_lot(session: Session, wine_id: int, fields: dict[str, Any]) -> BottleLot:
+    wine = session.get(Wine, wine_id)
+    if wine is None:
+        raise NotFoundError("wine", wine_id)
+    lot = build_lot(session, wine, fields)
     session.commit()
     session.refresh(lot)  # server-side added_at
     return lot

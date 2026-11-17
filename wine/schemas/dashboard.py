@@ -9,6 +9,7 @@ class TotalsOut(ResponseModel):
     value_cents: int  # Σ quantity × purchase price
     unpriced_bottles: int  # bottles left out of value_cents (no price recorded)
     wines_in_stock: int
+    inbox_bottles: int  # captured on the phone, not yet processed (not in bottles)
 
 
 class TypeCountOut(ResponseModel):

@@ -7,6 +7,7 @@ from wine.db import get_session
 from wine.schemas.queries import WineListQuery
 from wine.schemas.wines import WineCreateIn, WineListItemOut, WineOut, WineUpdateIn
 from wine.services import wines as svc
+from wine.services.captures import inbox_bottles
 from wine.services.inventory import WineFilters, search_wines
 from wine.services.settings import get_settings
 
@@ -46,7 +47,10 @@ def list_wines():
         today=date.today(),
         soon_years=_soon_years(),
     )
-    return list_response([WineListItemOut.dump(i) for i in items], total, page)
+    response = list_response([WineListItemOut.dump(i) for i in items], total, page)
+    # Captured but not yet processed: shown beside the totals, never in them.
+    response["inbox_bottles"] = inbox_bottles(get_session())
+    return response
 
 
 @bp.post("")

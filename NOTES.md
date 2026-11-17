@@ -17,12 +17,12 @@ end of task 7.2.
 
 | | |
 |---|---|
-| Done | Tasks **0.1 – 8.3**, **9.1** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
+| Done | Tasks **0.1 – 8.3**, **9.1 – 9.2** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
 | Remaining | Household access (`DEPLOY.md` §11; `wine.patrickmahoney.com` redirect done); off-site Hyper Backup (skipped for now, §9); then Phase 9 (backend additions for the UI) and Phase 10 (UI) in `TASKS.md`. UI designed 2026-11-16: `DESIGN.md` "User Interface". |
-| Tests | 522 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
+| Tests | 559 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
 | Repo | Private GitHub repo `jpmnyc/wine-inventory`, branch `main`. |
 | Tags | One annotated tag per task: `task-0.1` … `task-8.3` (no `task-4.2`; see 3.2). |
-| Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings → `0007` tasting date nullable. |
+| Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings → `0007` tasting date nullable → `0008` captures. |
 
 ### Working agreements
 - Each task ends with: box checked in `TASKS.md` → one commit (`Task X.Y: …`)
@@ -147,6 +147,7 @@ API, and the maintenance commands all share one implementation.
 | Barcode | `GET /barcode/<code>` |
 | Backup | `GET /backup/download` |
 | Settings | `GET/PATCH /settings`, `POST /settings/test-email` |
+| Inbox | `GET/POST /captures`, `GET/PATCH/DELETE /captures/<id>`, `POST /captures/<id>/process` |
 
 Conventions: JSON in/out; errors `{"error": {"code", "message", "details"}}`,
 validation details as `details.fields = {field: message}`; lists return
@@ -208,6 +209,11 @@ timestamps ISO UTC with `Z`; state-changing requests without a JSON body send
 - **A tasting's date can be unknown** (9.1, for bottles a stock count marks as
   drunk): omitted `date` → today, explicit `null` → unknown (POST and PATCH).
   Undated tastings sort after dated ones (`nulls_last()`).
+- **Inbox captures** (9.2) are a separate table, not draft wines. OCR runs on
+  first open and is cached (failures aren't). Processing builds the wine and
+  lot with the same `build_wine` / `build_lot` the normal endpoints use, all
+  in one commit; the photo file is reused as the label photo, never copied.
+  Inbox bottles are reported beside the totals, never inside them.
 - **Drink status** (`unknown / not_ready / ready / drink_soon / past`) is
   year-granular; horizon is the `drink_soon_years` setting (default 1). The
   SQL filter is a twin of the Python function; a test checks they agree for

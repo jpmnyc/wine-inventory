@@ -77,13 +77,21 @@ def get_wine(session: Session, wine_id: int) -> Wine:
     return _load(session, wine_id)
 
 
-def create_wine(
+def build_wine(
     session: Session, fields: dict[str, Any], blend: Sequence[BlendItem] | None = None
 ) -> Wine:
+    """A new wine added to the session but not committed (shared with Inbox processing)."""
     wine = Wine()
     _apply(wine, fields)
     wine.varietals = _build_blend(session, blend or [])
     session.add(wine)
+    return wine
+
+
+def create_wine(
+    session: Session, fields: dict[str, Any], blend: Sequence[BlendItem] | None = None
+) -> Wine:
+    wine = build_wine(session, fields, blend)
     session.commit()
     return _load(session, wine.id)
 

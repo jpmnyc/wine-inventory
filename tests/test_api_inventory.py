@@ -277,7 +277,8 @@ def test_query_count_is_bounded(api, migrated_app, session):
         event.remove(engine, "before_cursor_execute", listener)
     assert len(body["items"]) == 30
     assert all(i["varietals"] == ["Gamay"] for i in body["items"])
-    assert len(statements) <= 5, statements  # count + page + blends + lots, not one per wine
+    # settings + count + page + blends + lots + inbox total: fixed, not one per wine
+    assert len(statements) <= 6, statements
 
 
 # --- SQL drink-status filter matches the Python rules -------------------------

@@ -5,7 +5,10 @@ from wine.models import BottleLot, StorageUnit, Varietal, Wine, WineVarietal
 XHR = {"X-Requested-With": "XMLHttpRequest"}
 KINDS = {
     "varietals": {"model": Varietal, "usage": {"wine_count": 0}},
-    "storage-units": {"model": StorageUnit, "usage": {"lot_count": 0, "bottle_count": 0}},
+    "storage-units": {
+        "model": StorageUnit,
+        "usage": {"lot_count": 0, "bottle_count": 0, "inbox_bottle_count": 0},
+    },
 }
 
 

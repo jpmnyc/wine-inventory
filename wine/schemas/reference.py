@@ -22,3 +22,4 @@ class StorageUnitOut(ResponseModel):
     name: str
     lot_count: int  # lots stored here (including empty ones)
     bottle_count: int  # bottles currently on hand here
+    inbox_bottle_count: int  # captured for this unit, not yet processed (doesn't block delete)

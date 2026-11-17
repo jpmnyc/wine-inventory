@@ -52,6 +52,7 @@ def test_totals(api, cellar):
         "value_cents": 6 * 15_000 + 3 * 9_000 + 1 * 25_000 + 2 * 8_000,
         "unpriced_bottles": 2,
         "wines_in_stock": 4,
+        "inbox_bottles": 0,
     }
 
 
@@ -131,7 +132,13 @@ def test_recent_lots_newest_first_and_capped(api, session, cellar):
 
 def test_empty_cellar(api):
     assert api.get(DASH).get_json() == {
-        "totals": {"bottles": 0, "value_cents": 0, "unpriced_bottles": 0, "wines_in_stock": 0},
+        "totals": {
+            "bottles": 0,
+            "value_cents": 0,
+            "unpriced_bottles": 0,
+            "wines_in_stock": 0,
+            "inbox_bottles": 0,
+        },
         "by_type": [],
         "by_storage_unit": [],
         "drink_soon": {"items": [], "total": 0},
