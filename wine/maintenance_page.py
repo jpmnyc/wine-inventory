@@ -15,11 +15,17 @@ PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CruControl — maintenance</title>
+<meta name="color-scheme" content="light dark">
 <style>
-  body { font: 16px/1.5 system-ui, sans-serif; color: #222;
+  /* Same colors as wine/static/app.css, copied: this page can't load the app's files. */
+  :root { --bg: #fafafa; --text: #1b1c1f; --accent: #4a6178; --accent-soft: #e8edf2; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141518; --text: #e8e9ec; --accent: #8fa8c0; --accent-soft: #232c35; }
+  }
+  body { font: 16px/1.5 system-ui, sans-serif; color: var(--text); background: var(--bg);
          max-width: 34rem; margin: 15vh auto; padding: 0 1rem; }
-  h1 { font-size: 1.4rem; color: #7b1e3a; }
-  code { background: #f3f0f1; padding: 0 .25rem; border-radius: 3px; }
+  h1 { font-size: 1.4rem; color: var(--accent); }
+  code { background: var(--accent-soft); padding: 0 .25rem; border-radius: 3px; }
 </style></head>
 <body>
   <h1>CruControl is offline for maintenance</h1>
