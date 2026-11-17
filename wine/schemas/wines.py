@@ -62,7 +62,7 @@ class LotOut(ResponseModel):
 
 class TastingOut(ResponseModel):
     id: int
-    date: date
+    date: date | None  # None: date unknown; sorted after dated tastings
     rating: float | None
     notes: str | None
     bottle_lot_id: int | None

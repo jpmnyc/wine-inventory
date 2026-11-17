@@ -456,12 +456,18 @@ any order once the phase's first task is complete.
 
 ## Phase 9 — Backend additions for the UI (see DESIGN.md "Data Model")
 
-### [ ] 9.1 Tastings without a date
+### [x] 9.1 Tastings without a date
 - Migration `0007`: `tasting_events.date` becomes nullable. The API still
   defaults an omitted date to today; an explicit `"date": null` means unknown
   (POST and PATCH).
 - Undated tastings sort after dated ones in wine detail, the dashboard's
   recent tastings and the digest.
+- Settled in 9.1: the digest doesn't list tastings, so only wine detail and
+  the dashboard needed the ordering. "Today" is now set in
+  `TastingEvent.__init__` rather than as a column default (a column default
+  would also replace an explicit `None`). The service takes
+  `date_=TODAY` (default) / a date / `None`. Downgrade gives undated tastings
+  today's date.
 - **Done when:** tests cover creating, editing and listing undated tastings.
 
 ### [ ] 9.2 Captures (the Inbox)

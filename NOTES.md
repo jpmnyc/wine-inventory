@@ -17,12 +17,12 @@ end of task 7.2.
 
 | | |
 |---|---|
-| Done | Tasks **0.1 – 8.3** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
+| Done | Tasks **0.1 – 8.3**, **9.1** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
 | Remaining | Household access (`DEPLOY.md` §11; `wine.patrickmahoney.com` redirect done); off-site Hyper Backup (skipped for now, §9); then Phase 9 (backend additions for the UI) and Phase 10 (UI) in `TASKS.md`. UI designed 2026-11-16: `DESIGN.md` "User Interface". |
-| Tests | 517 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
+| Tests | 522 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
 | Repo | Private GitHub repo `jpmnyc/wine-inventory`, branch `main`. |
 | Tags | One annotated tag per task: `task-0.1` … `task-8.3` (no `task-4.2`; see 3.2). |
-| Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings. |
+| Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings → `0007` tasting date nullable. |
 
 ### Working agreements
 - Each task ends with: box checked in `TASKS.md` → one commit (`Task X.Y: …`)
@@ -205,6 +205,9 @@ timestamps ISO UTC with `Z`; state-changing requests without a JSON body send
   the loser hits the `quantity >= 0` CHECK → 409. Tested with two sessions.
 - Lot choice: explicit → only stocked lot → 400 listing choices → none stocked
   logs without a lot. `consume: false` = tasted elsewhere.
+- **A tasting's date can be unknown** (9.1, for bottles a stock count marks as
+  drunk): omitted `date` → today, explicit `null` → unknown (POST and PATCH).
+  Undated tastings sort after dated ones (`nulls_last()`).
 - **Drink status** (`unknown / not_ready / ready / drink_soon / past`) is
   year-granular; horizon is the `drink_soon_years` setting (default 1). The
   SQL filter is a twin of the Python function; a test checks they agree for
@@ -320,6 +323,17 @@ Things that cost time or would have bitten in production — worth remembering.
   `set-password` on the Mac needs `SECRET_KEY=unused` in front.
 - **Pillow's built-in font has no accented glyphs** — an OCR check that read
   "CHXTEAU" was the test image, not Tesseract. Use a real TTF for such tests.
+- **A column default also fires for an explicit `None`** (9.1): SQLAlchemy
+  treats `TastingEvent(date=None)` as "not set" and applies `default=`. So
+  "today" moved into `TastingEvent.__init__` (`kwargs.setdefault`), which
+  leaves an explicit `None` alone.
+- **`date: Mapped[date | None]` in a model breaks** (9.1): in a class body an
+  annotated assignment evaluates the right-hand side and assigns it *before*
+  evaluating the annotation, so `date` there is the column and `date | None`
+  calls the column's `|` operator. Use `dt.date` (`import datetime as dt`).
+- **SQLite batch migrations rebuild the table** (0007): Alembic copies rows and
+  re-creates constraints from reflection. Checked the CHECK and composite FK
+  survive both ways; `test_0007_keeps_tastings_and_constraints` guards it.
 
 ---
 

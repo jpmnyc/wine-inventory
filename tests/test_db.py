@@ -1,5 +1,6 @@
 import sqlite3
 
+from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
@@ -62,3 +63,37 @@ def test_one_session_per_request_closed_on_teardown(app):
         session.execute(text("SELECT 1"))
     with app.app_context():
         assert get_session() is not session
+
+
+def test_0007_keeps_tastings_and_constraints(app):
+    """0007 rebuilds tasting_events (SQLite batch mode): rows and constraints must survive."""
+    cfg = alembic_config(app)
+    command.upgrade(cfg, "0006")
+    conn = sqlite3.connect(db_path(app.config["DATA_DIR"]))
+    conn.executescript(
+        """
+        INSERT INTO wines (id, producer, wine_type, volume_ml) VALUES (1, 'Ridge', 'red', 750);
+        INSERT INTO bottle_lots (id, wine_id, quantity) VALUES (1, 1, 2);
+        INSERT INTO tasting_events (wine_id, bottle_lot_id, date, rating_half_stars)
+            VALUES (1, 1, '2025-01-02', 8);
+        """
+    )
+    conn.commit()
+    conn.close()
+
+    command.upgrade(cfg, "head")
+    conn = sqlite3.connect(db_path(app.config["DATA_DIR"]))
+    try:
+        assert conn.execute(
+            "SELECT wine_id, bottle_lot_id, date, rating_half_stars FROM tasting_events"
+        ).fetchall() == [(1, 1, "2025-01-02", 8)]
+        ddl = conn.execute(
+            "SELECT sql FROM sqlite_master WHERE name = 'tasting_events'"
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    assert "ck_tasting_events_rating_range" in ddl
+    assert "fk_tasting_events_bottle_lot_same_wine" in ddl
+    assert "date DATE," in ddl  # nullable now
+
+    command.downgrade(cfg, "0006")  # undated rows would get today's date; none here

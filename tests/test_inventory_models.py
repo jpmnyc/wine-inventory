@@ -181,16 +181,25 @@ def test_rating_constraint_holds_without_orm(session, cellar):
         session.commit()
 
 
-def test_wine_tastings_ordered_newest_first(session, cellar):
+def test_tasting_date_can_be_unknown(session, cellar):
+    t = TastingEvent(wine=cellar["a"], date=None)
+    session.add(t)
+    session.commit()
+    session.expire_all()
+    assert session.get(TastingEvent, t.id).date is None
+
+
+def test_wine_tastings_ordered_newest_first_undated_last(session, cellar):
     a = cellar["a"]
     session.add_all(
         [
             TastingEvent(wine=a, date=date(2024, 1, 1)),
             TastingEvent(wine=a, date=date(2025, 6, 1)),
+            TastingEvent(wine=a, date=None),
             TastingEvent(wine=a, date=date(2023, 5, 1)),
         ]
     )
     session.commit()
     session.expire_all()
     dates = [t.date for t in session.get(Wine, a.id).tastings]
-    assert dates == sorted(dates, reverse=True)
+    assert dates == [date(2025, 6, 1), date(2024, 1, 1), date(2023, 5, 1), None]

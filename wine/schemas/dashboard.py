@@ -46,7 +46,7 @@ class RecentLotOut(ResponseModel):
 class RecentTastingOut(ResponseModel):
     id: int
     wine: WineRef
-    date: dt.date
+    date: dt.date | None  # None: date unknown
     rating: float | None
 
 

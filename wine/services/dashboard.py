@@ -111,7 +111,7 @@ def _recent_tastings(session: Session) -> list[TastingEvent]:
         session.scalars(
             select(TastingEvent)
             .options(joinedload(TastingEvent.wine))
-            .order_by(TastingEvent.date.desc(), TastingEvent.id.desc())
+            .order_by(TastingEvent.date.desc().nulls_last(), TastingEvent.id.desc())
             .limit(RECENT_LIMIT)
         )
     )

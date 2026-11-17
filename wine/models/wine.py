@@ -110,7 +110,7 @@ class Wine(Base):
     tastings: Mapped[list["TastingEvent"]] = relationship(  # noqa: F821
         back_populates="wine",
         passive_deletes="all",
-        order_by="(TastingEvent.date.desc(), TastingEvent.id.desc())",
+        order_by="(TastingEvent.date.desc().nulls_last(), TastingEvent.id.desc())",
         overlaps="bottle_lot,tastings",
     )
 

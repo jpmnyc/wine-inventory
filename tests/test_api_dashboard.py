@@ -104,6 +104,16 @@ def test_recent_tastings_newest_first(api, cellar):
     ]
 
 
+def test_recent_tastings_put_undated_last(api, session, cellar):
+    session.add(
+        TastingEvent(wine_id=session.query(Wine).filter_by(producer="Krug").one().id, date=None)
+    )
+    session.commit()
+    recent = api.get(DASH).get_json()["recent_tastings"]
+    assert [(t["wine"]["producer"], t["date"]) for t in recent][-1] == ("Krug", None)
+    assert all(t["date"] is not None for t in recent[:-1])
+
+
 def test_recent_lots_newest_first_and_capped(api, session, cellar):
     w = Wine(producer="Bulk", wine_type="red")
     session.add(w)

@@ -33,7 +33,8 @@ def log_tasting(wine_id: int):
     tasting = svc.log_tasting(
         get_session(),
         wine_id,
-        date_=body.date,
+        # Omitted → today; an explicit null → date unknown.
+        date_=body.date if "date" in body.model_fields_set else svc.TODAY,
         rating=body.rating,
         notes=body.notes,
         bottle_lot_id=body.bottle_lot_id,

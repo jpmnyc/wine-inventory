@@ -188,6 +188,28 @@ def test_log_validation(api, session, cellar, body, field):
     assert qty(session, cellar["lot_a1"]) == 3  # nothing consumed
 
 
+def test_omitted_date_is_today_explicit_null_is_unknown(api, session, cellar):
+    assert log(api, cellar["a"], consume=False).get_json()["date"] == date.today().isoformat()
+    resp = log(api, cellar["a"], bottle_lot_id=cellar["lot_a1"], date=None)
+    assert resp.status_code == 201, resp.get_json()
+    t = resp.get_json()
+    assert t["date"] is None
+    assert t["bottle_lot"] == {"id": cellar["lot_a1"], "quantity": 2}
+    stored = session.execute(
+        text("SELECT date FROM tasting_events WHERE id = :id"), {"id": t["id"]}
+    ).scalar_one()
+    assert stored is None  # NULL in the DB, not defaulted to today
+    assert api.get(f"/api/v1/tastings/{t['id']}").get_json()["date"] is None
+
+
+def test_undated_tastings_listed_after_dated_in_wine_detail(api, cellar):
+    undated = log(api, cellar["a"], consume=False, date=None).get_json()["id"]
+    old = log(api, cellar["a"], consume=False, date="2020-05-01").get_json()["id"]
+    new = log(api, cellar["a"], consume=False).get_json()["id"]
+    tastings = api.get(f"/api/v1/wines/{cellar['a']}").get_json()["tastings"]
+    assert [t["id"] for t in tastings] == [new, old, undated]
+
+
 def test_past_date_and_tomorrow_allowed(api, cellar):
     for d in [date(2020, 12, 31), date.today() + timedelta(days=1)]:
         resp = log(api, cellar["a"], consume=False, date=d.isoformat())
@@ -214,6 +236,14 @@ def test_patch_rating_notes_date(api, cellar):
     assert got["bottle_lot_id"] == t["bottle_lot_id"]
 
 
+def test_patch_date_to_unknown_and_back(api, cellar):
+    t = log(api, cellar["a"]).get_json()
+    got = api.patch(f"/api/v1/tastings/{t['id']}", json={"date": None}).get_json()
+    assert got["date"] is None
+    got = api.patch(f"/api/v1/tastings/{t['id']}", json={"date": "2025-01-02"}).get_json()
+    assert got["date"] == "2025-01-02"
+
+
 def test_patch_can_clear_rating_and_notes(api, cellar):
     t = log(api, cellar["a"], rating=3, notes="x").get_json()
     got = api.patch(f"/api/v1/tastings/{t['id']}", json={"rating": None, "notes": None}).get_json()
@@ -225,7 +255,6 @@ def test_patch_can_clear_rating_and_notes(api, cellar):
     [
         ({"bottle_lot_id": 1}, "bottle_lot_id"),
         ({"wine_id": 2}, "wine_id"),
-        ({"date": None}, "date"),
         ({"rating": 9}, "rating"),
     ],
 )

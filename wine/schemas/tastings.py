@@ -5,7 +5,7 @@ from wine.schemas.wines import TastingOut
 
 
 class TastingCreateIn(RequestModel):
-    date: dt.date | None = None  # default: today
+    date: dt.date | None = None  # omitted: today; null: date unknown
     rating: float | None = None  # 0-5 in 0.5 steps
     notes: str | None = None
     bottle_lot_id: int | None = None
@@ -16,7 +16,7 @@ class TastingCreateIn(RequestModel):
 class TastingUpdateIn(RequestModel):
     """Only rating, notes and date can change; the lot link is fixed once logged."""
 
-    date: dt.date | None = None
+    date: dt.date | None = None  # null: date unknown
     rating: float | None = None
     notes: str | None = None
 

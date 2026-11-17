@@ -1,5 +1,6 @@
 """Physical bottles (purchase lots) and the tastings that consume them."""
 
+import datetime as dt
 from datetime import date, datetime
 
 from sqlalchemy import (
@@ -126,7 +127,12 @@ class TastingEvent(Base):
         ForeignKey("wines.id", ondelete="RESTRICT"), nullable=False, index=True
     )
     bottle_lot_id: Mapped[int | None] = mapped_column(Integer, index=True)
-    date: Mapped[date] = mapped_column(Date, nullable=False, default=date.today)
+    # None = date unknown (e.g. a bottle a stock count found missing, marked as drunk).
+    # `dt.date`: in a class body the annotation is evaluated after the assignment,
+    # so a bare `date` here would be this column, not the type. Defaults to today
+    # in __init__, not as a column default: SQLAlchemy would apply a column
+    # default to an explicit None too, and None must stay None (date unknown).
+    date: Mapped[dt.date | None] = mapped_column(Date)
     rating_half_stars: Mapped[int | None] = mapped_column(Integer)
     notes: Mapped[str | None] = mapped_column(Text)
     photo_path: Mapped[str | None] = mapped_column(String(255))
@@ -135,6 +141,10 @@ class TastingEvent(Base):
     bottle_lot: Mapped[BottleLot | None] = relationship(
         back_populates="tastings", overlaps="tastings,wine"
     )
+
+    def __init__(self, **kwargs) -> None:
+        kwargs.setdefault("date", date.today())
+        super().__init__(**kwargs)
 
     @hybrid_property
     def rating(self) -> float | None:
@@ -170,7 +180,9 @@ class TastingEvent(Base):
 
     @validates("date")
     def _v_date(self, key, value):
-        if value is None or not isinstance(value, date) or isinstance(value, datetime):
+        if value is None:
+            return None
+        if not isinstance(value, date) or isinstance(value, datetime):
             raise ValidationError(key, "must be a date")
         return value
 
