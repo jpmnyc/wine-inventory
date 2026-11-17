@@ -1,0 +1,19 @@
+{#- One tasting in the history. Edit swaps this row for _tasting_form.html;
+    Delete re-renders the whole wine (the bottle goes back). -#}
+<li class="tasting" id="tasting-{{ t.id }}">
+  <div class="tasting-main">
+    <span class="date">{{ t.date|nice_date("Date unknown") }}</span>
+    {% if t.rating is not none %}<span class="stars" title="{{ t.rating }} of 5">{{ t.rating|stars }}</span>{% endif %}
+    {% set lot = lots_by_id.get(t.bottle_lot_id) %}
+    {% if lot %}<span class="muted small">from {{ lot.storage_unit.name if lot.storage_unit else "no location" }}
+      {%- if lot.rack_number %} · {{ lot.rack_number }}{% endif %}</span>{% endif %}
+    {% if t.notes %}<p class="tasting-notes">{{ t.notes }}</p>{% endif %}
+  </div>
+  <div class="tasting-actions">
+    <button class="link-button" hx-get="{{ url_for('pages.edit_tasting', wine_id=wine.id, tasting_id=t.id) }}"
+            hx-target="closest li">Edit</button>
+    <button class="link-button" hx-delete="{{ url_for('pages.delete_tasting', wine_id=wine.id, tasting_id=t.id) }}"
+            hx-target="#wine"
+            hx-confirm="Delete this tasting?{% if t.bottle_lot_id %} Its bottle goes back into its lot.{% endif %}">Delete</button>
+  </div>
+</li>

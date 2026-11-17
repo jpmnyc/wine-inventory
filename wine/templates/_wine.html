@@ -1,0 +1,109 @@
+{#- One wine, as a page or the Cellar's side panel. Every action inside
+    re-renders this whole block (hx-target="this"). -#}
+{#- In the panel, X-Panel rides on every request from inside (hx-headers merge
+    with <body>'s), so re-renders keep the panel's header bar. -#}
+<article id="wine" class="wine-detail" hx-target="this" hx-swap="outerHTML"
+         {%- if in_panel %} hx-headers='{"X-Panel": "1"}'{% endif %}>
+  <header class="wine-head">
+    {% if in_panel %}
+    <div class="panel-bar">
+      <a href="{{ url_for('pages.wine_detail', wine_id=wine.id) }}">Open as a page</a>
+      <button type="button" class="link-button" data-close-panel aria-label="Close">✕</button>
+    </div>
+    {% endif %}
+    <p class="muted kind">
+      <span class="dot t-{{ wine.wine_type }}"></span> {{ wine.wine_type|type_label }}
+      {%- for part in [wine.region, wine.country] if part %} · {{ part }}{% endfor %}
+    </p>
+    <h1><span class="producer">{{ wine.producer }}</span>
+      {%- if wine.wine_name %} {{ wine.wine_name }}{% endif %} {{ wine.vintage|vintage }}</h1>
+    <p>
+      <span class="pill p-{{ wine.drink_status }}">{{ wine.drink_status|window_label }}</span>
+      <span class="muted">{{ wine.drink_from_year|window_years(wine.drink_to_year) }}</span>
+    </p>
+  </header>
+
+  {% if opened %}
+  <p class="notice" role="status">
+    Opened one, logged for today.
+    <button class="link-button strong"
+            hx-delete="{{ url_for('pages.delete_tasting', wine_id=wine.id, tasting_id=opened, undo=1) }}">Undo</button>
+    <button class="link-button" hx-get="{{ url_for('pages.edit_tasting', wine_id=wine.id, tasting_id=opened) }}"
+            hx-target="#tasting-{{ opened }}">Add rating and note</button>
+  </p>
+  {% elif message %}
+  <p class="notice" role="status">{{ message }}</p>
+  {% endif %}
+
+  <section class="bottles">
+    <h2>
+      {{ wine.bottles_on_hand }} {{ "bottle" if wine.bottles_on_hand == 1 else "bottles" }}
+      {%- if wine.bottles_not_found %} <span class="muted">· {{ wine.bottles_not_found }} not found yet</span>{% endif %}
+    </h2>
+    {% set lots = wine.lots|selectattr("quantity")|list + wine.lots|rejectattr("quantity")|selectattr("unaccounted_qty")|list %}
+    {% if lots %}
+    <ul class="lots">
+      {% for lot in lots %}
+      <li class="lot" id="lot-{{ lot.id }}">
+        <div class="where">
+          <strong>{{ lot.storage_unit.name if lot.storage_unit else "No location" }}</strong>
+          {%- if lot.rack_number %} · rack {{ lot.rack_number }}{% endif %}
+          <div class="muted small">
+            {{- [
+                  lot.purchase_price_cents|money ~ " each" if lot.purchase_price_cents else "",
+                  lot.purchase_source or "",
+                  "bought " ~ lot.purchase_date|nice_date if lot.purchase_date else "",
+                ]|select|join(" · ") -}}
+          </div>
+          {% if lot.unaccounted_qty %}
+          <div class="not-found small">{{ lot.unaccounted_qty }} not found in a stock count
+            {%- if lot.unaccounted_since %} since {{ lot.unaccounted_since|nice_date }}{% endif %}</div>
+          {% endif %}
+        </div>
+        <span class="qty num">{{ lot.quantity }}</span>
+        <button class="button" hx-post="{{ url_for('pages.opened_one', wine_id=wine.id, lot_id=lot.id) }}"
+                {% if not lot.quantity %}disabled{% endif %}>Opened one</button>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">No bottles left.</p>
+    {% endif %}
+    <p class="actions">
+      <a class="button" href="{{ url_for('pages.edit_wine', wine_id=wine.id) }}">Edit wine</a>
+    </p>
+  </section>
+
+  {% set facts = [
+      ("Grapes", wine.varietals|map(attribute="name")|join(", ") if wine.varietals else ""),
+      ("ABV", "%.1f%%"|format(wine.abv) if wine.abv else ""),
+      ("Bottle", ("%d ml"|format(wine.volume_ml)) if wine.volume_ml != 750 else ""),
+      ("Barcode", wine.barcode or ""),
+  ] %}
+  {% if facts|map("last")|select|first or wine.notes or wine.label_photo_url %}
+  <section class="facts">
+    {% if wine.label_photo_url %}
+    <a href="{{ wine.label_photo_url }}" target="_blank" rel="noopener"><img class="label-photo" src="{{ wine.label_photo_url }}" alt="Label"></a>
+    {% endif %}
+    <dl>
+      {% for label, value in facts if value %}
+      <dt>{{ label }}</dt><dd>{{ value }}</dd>
+      {% endfor %}
+    </dl>
+    {% if wine.notes %}<p class="wine-notes">{{ wine.notes }}</p>{% endif %}
+  </section>
+  {% endif %}
+
+  <section class="tastings">
+    <h2>Tastings</h2>
+    {% if wine.tastings %}
+    <ul class="tasting-list">
+      {% for t in wine.tastings %}
+      {% include "_tasting.html" %}
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">None yet.</p>
+    {% endif %}
+  </section>
+</article>

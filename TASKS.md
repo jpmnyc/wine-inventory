@@ -597,12 +597,23 @@ any order once the phase's first task is complete.
   the window pill sits under the name. Services: `inventory.totals()` and
   `inventory.facet_counts()`.
 
-### [ ] 10.3 Wine detail
+### [x] 10.3 Wine detail
 - `/wines/<id>` page and the same content as a side panel from the table.
 - Opened one per lot (with Undo), tasting history, edit/delete a tasting,
   not-found bottles shown.
 - **Done when:** opening a bottle from the page updates counts without a full
   reload.
+- Settled in 10.3: `_wine.html` is both the page and the side panel (wide
+  screens, ≥ 1000px; phones open the page). Opened one logs a tasting dated
+  today from that lot; the notice offers Undo (deletes that tasting, so the
+  bottle goes back) and "Add rating and note" (opens the edit form). Tastings
+  are edited in place (date blank = unknown, half-star select, note) and
+  deleted with a confirm; deleting returns the bottle. Every change fires
+  `cellar-changed`, which reloads the Cellar results behind the panel.
+  Requests from inside the panel carry `X-Panel` so re-renders keep the
+  panel's header. Lots with no bottles are hidden unless some are not found.
+  "Edit wine" links to `/wines/<id>/edit` (placeholder until 10.4); Add
+  bottles comes with 10.4.
 
 ### [ ] 10.4 Add and edit wine
 - One form for `/wines/new` and `/wines/<id>/edit`; blends; first lot on add;

@@ -17,9 +17,9 @@ end of task 7.2.
 
 | | |
 |---|---|
-| Done | Tasks **0.1 – 8.3**, **9.1 – 9.3**, **10.1 – 10.2** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
+| Done | Tasks **0.1 – 8.3**, **9.1 – 9.3**, **10.1 – 10.3** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
 | Remaining | Household access (`DEPLOY.md` §11; `wine.patrickmahoney.com` redirect done); off-site Hyper Backup (skipped for now, §9); then Phase 9 (backend additions for the UI) and Phase 10 (UI) in `TASKS.md`. UI designed 2026-11-16: `DESIGN.md` "User Interface". |
-| Tests | 670 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
+| Tests | 687 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
 | Repo | Private GitHub repo `jpmnyc/wine-inventory`, branch `main`. |
 | Tags | One annotated tag per task: `task-0.1` … `task-8.3` (no `task-4.2`; see 3.2). |
 | Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings → `0007` tasting date nullable → `0008` captures → `0009` stock counts. |
@@ -122,7 +122,8 @@ wine/
   services/        business logic, Flask-free (take a Session)
   api/             thin blueprints: parse → call service → dump
   pages/           server-rendered pages (Jinja + htmx): parse → service → render;
-                   common.py: full page vs. fragment, form errors (10.1)
+                   common.py: full page vs. fragment, form errors (10.1);
+                   one module per area (account, cellar, wine, …), display.py filters
   templates/       base.html (top tabs / phone bottom bar), pages, `_*.html` partials
   static/          app.css (light/dark tokens), app.js (`api()` for camera/upload
                    flows), manifest.json + icons, vendor/htmx
@@ -219,6 +220,10 @@ timestamps ISO UTC with `Z`; state-changing requests without a JSON body send
   form; its other state rides in hidden inputs inside `#results` linked with
   `form="cellar-search"`. app.js drops empty fields from htmx GETs so URLs
   stay short.
+- **Page actions re-render their partial and announce the change** (10.3):
+  e.g. Opened one returns `_wine.html` and `HX-Trigger: cellar-changed`; the
+  Cellar results listen for it and reload themselves. Undo is just deleting
+  the tasting (the service puts the bottle back).
 - **Pages are protected by default** like the API (10.1): signed-out page
   visits redirect to `/login?next=…` (`next` must be a path on this site);
   signed-out htmx calls get 401 + `HX-Redirect`. The login page and

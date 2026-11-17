@@ -99,7 +99,7 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Enter") {
     if (index < 0) return;  // nothing picked: Enter submits the search as usual
     event.preventDefault();
-    location.assign(rows[index].dataset.href);
+    openRow(rows[index]);
     return;
   }
   event.preventDefault();
@@ -111,7 +111,51 @@ document.addEventListener("keydown", (event) => {
 
 document.addEventListener("click", (event) => {
   const row = event.target.closest?.("tr[data-href]");
-  if (!row || event.target.closest("a, button, input, select, label")) return;
-  if (event.metaKey || event.ctrlKey) window.open(row.dataset.href, "_blank");
-  else location.assign(row.dataset.href);
+  if (!row || event.target.closest("button, input, select, label")) return;
+  const link = event.target.closest("a");
+  const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0;
+  if (link && modified) return;  // the browser opens the wine's link in a new tab
+  event.preventDefault();
+  if (modified) window.open(row.dataset.href, "_blank");
+  else openRow(row);
+});
+
+// --- side panel (Cellar, wide screens) ---------------------------------------------
+
+const wideScreen = window.matchMedia("(min-width: 1000px)");
+
+/** Open a row's wine: in the side panel when there's room, else as a page. */
+function openRow(row) {
+  const panel = document.getElementById("panel");
+  if (!panel || !wideScreen.matches) {
+    location.assign(row.dataset.href);
+    return;
+  }
+  document.querySelectorAll("tr.sel").forEach((r) => r.classList.remove("sel"));
+  row.classList.add("sel");
+  htmx.ajax("GET", row.dataset.href, { target: "#panel", swap: "innerHTML" }).then(() => {
+    panel.hidden = false;
+    document.body.classList.add("panel-open");
+  });
+}
+
+function closePanel() {
+  const panel = document.getElementById("panel");
+  if (!panel || panel.hidden) return false;
+  panel.hidden = true;
+  panel.replaceChildren();
+  document.body.classList.remove("panel-open");
+  return true;
+}
+
+document.addEventListener("click", (event) => {
+  if (event.target.closest?.("[data-close-panel]")) closePanel();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && closePanel()) event.preventDefault();
+});
+// A new search or filter replaces the table, so the panel's wine may be gone.
+// (The results reloading themselves after a panel action keeps it open.)
+document.addEventListener("htmx:beforeRequest", (event) => {
+  if (event.detail.target?.id === "results" && event.detail.elt.id !== "results") closePanel();
 });

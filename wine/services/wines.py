@@ -149,16 +149,17 @@ def wine_detail(wine: Wine, today: date, soon_years: int = DEFAULT_SOON_YEARS) -
         ],
         label_photo_url=photo_url(wine.label_photo_path),
         lots=wine.lots,
-        tastings=[
-            {
-                "id": t.id,
-                "date": t.date,
-                "rating": t.rating,
-                "notes": t.notes,
-                "bottle_lot_id": t.bottle_lot_id,
-                "photo_url": photo_url(t.photo_path),
-            }
-            for t in wine.tastings
-        ],
+        tastings=[tasting_detail(t) for t in wine.tastings],
     )
     return data
+
+
+def tasting_detail(t: TastingEvent) -> dict[str, Any]:
+    return {
+        "id": t.id,
+        "date": t.date,
+        "rating": t.rating,
+        "notes": t.notes,
+        "bottle_lot_id": t.bottle_lot_id,
+        "photo_url": photo_url(t.photo_path),
+    }

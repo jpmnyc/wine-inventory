@@ -1,0 +1,34 @@
+{#- Editing one tasting in place. Errors re-render this form (422). -#}
+{% set values = values or {} %}
+<li class="tasting editing" id="tasting-{{ t.id }}">
+  <form class="tasting-form" hx-put="{{ url_for('pages.update_tasting', wine_id=wine.id, tasting_id=t.id) }}"
+        hx-target="closest li" hx-swap="outerHTML">
+    <label class="field{% if errors.date %} invalid{% endif %}">
+      <span>Date <span class="muted">(blank if unknown)</span></span>
+      <input type="date" name="date" value="{{ values.get('date', t.date or '') }}">
+      {% if errors.date %}<small class="error">{{ errors.date }}</small>{% endif %}
+    </label>
+    <label class="field{% if errors.rating %} invalid{% endif %}">
+      <span>Rating</span>
+      {% set current = values.get('rating', t.rating|string if t.rating is not none else '') %}
+      <select name="rating">
+        <option value="">No rating</option>
+        {% for half in range(10, -1, -1) %}
+        {% set r = half / 2 %}
+        <option value="{{ r }}"{% if current and current|float == r %} selected{% endif %}>{{ r|stars }} ({{ r }})</option>
+        {% endfor %}
+      </select>
+      {% if errors.rating %}<small class="error">{{ errors.rating }}</small>{% endif %}
+    </label>
+    <label class="field wide{% if errors.notes %} invalid{% endif %}">
+      <span>Note</span>
+      <textarea name="notes" rows="3">{{ values.get('notes', t.notes or '') }}</textarea>
+      {% if errors.notes %}<small class="error">{{ errors.notes }}</small>{% endif %}
+    </label>
+    <div class="form-actions">
+      <button class="button primary" type="submit">Save</button>
+      <button class="button" type="button"
+              hx-get="{{ url_for('pages.tasting_row', wine_id=wine.id, tasting_id=t.id) }}">Cancel</button>
+    </div>
+  </form>
+</li>

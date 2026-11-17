@@ -1,7 +1,9 @@
 {#- Everything below the search box. Chips, sort headers and "Clear filters"
     are links to the next state, loaded into #results (hx-boost); a full page
     load gives the same result. -#}
-<div id="results" hx-target="#results" hx-select="#results" hx-swap="outerHTML">
+{#- cellar-changed (an action in the side panel) reloads the results in place. #}
+<div id="results" hx-target="#results" hx-select="#results" hx-swap="outerHTML"
+     hx-get="{{ request.full_path }}" hx-trigger="cellar-changed from:body">
   {% for name, value in state.args().items() if name not in ("q", "country", "region", "grape", "stock") %}
   <input type="hidden" name="{{ name }}" value="{{ value }}" form="cellar-search">
   {% endfor %}

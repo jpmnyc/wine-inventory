@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page wine-page">
+  <p class="back"><a href="{{ url_for('pages.cellar') }}">← Cellar</a></p>
+  {% include "_wine.html" %}
+</section>
+{% endblock %}

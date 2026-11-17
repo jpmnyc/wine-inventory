@@ -25,9 +25,9 @@ def add_wine():
     return _placeholder("add", "Add wine", "10.4")
 
 
-@bp.get("/wines/<int:wine_id>")
-def wine_detail(wine_id: int):
-    return _placeholder("cellar", "Wine", "10.3")
+@bp.get("/wines/<int:wine_id>/edit")
+def edit_wine(wine_id: int):
+    return _placeholder("cellar", "Edit wine", "10.4")
 
 
 @bp.get("/capture")
