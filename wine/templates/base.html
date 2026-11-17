@@ -21,7 +21,6 @@
 <body hx-headers='{"X-Requested-With": "XMLHttpRequest"}'>
   {% if authenticated %}
   <header class="topbar">
-    <a class="brand" href="{{ url_for('pages.cellar') }}">Cellar</a>
     <nav class="tabs" aria-label="Main">
       {% for key, endpoint, label in [
           ("cellar", "pages.cellar", "Cellar"),
