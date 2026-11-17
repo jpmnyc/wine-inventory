@@ -9,7 +9,7 @@
   {#- Swap every response except 204: errors re-render a form (422) or land in
       #flash (HX-Retarget), and 401s carry HX-Redirect to the login page. -#}
   <meta name="htmx-config" content='{"responseHandling": [{"code": "204", "swap": false}, {"code": "[23]..", "swap": true}, {"code": "422", "swap": true}, {"code": "[45]..", "swap": true, "error": true}]}'>
-  <title>{% if title and title != "Cellar" %}{{ title }} · {% endif %}Cellar</title>
+  <title>{% if title %}{{ title }} · {% endif %}CruControl</title>
   <link rel="stylesheet" href="{{ static_url('app.css') }}">
   <link rel="manifest" href="{{ static_url('manifest.json') }}">
   <link rel="icon" href="{{ static_url('icons/icon.svg') }}" type="image/svg+xml">
@@ -21,6 +21,7 @@
 <body hx-headers='{"X-Requested-With": "XMLHttpRequest"}'>
   {% if authenticated %}
   <header class="topbar">
+    <a class="brand" href="{{ url_for('pages.cellar') }}">CruControl</a>
     <nav class="tabs" aria-label="Main">
       {% for key, endpoint, label in [
           ("cellar", "pages.cellar", "Cellar"),

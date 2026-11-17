@@ -66,6 +66,8 @@ table, .num { font-variant-numeric: tabular-nums; }
   background: var(--surface); border-bottom: 1px solid var(--line);
   position: sticky; top: 0; z-index: 10;
 }
+.brand { font-weight: 650; color: var(--text); }
+.brand:hover { text-decoration: none; }
 .tabs, .topbar-end { display: flex; align-items: stretch; height: 100%; gap: 1.25rem; }
 .topbar-end { margin-left: auto; align-items: center; }
 .tabs a, .topbar-end a {

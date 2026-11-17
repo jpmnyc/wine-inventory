@@ -209,6 +209,8 @@ timestamps ISO UTC with `Z`; state-changing requests without a JSON body send
   the header on every request (`hx-headers` on `<body>`), so the login form
   and every other page form only work through htmx (a plain form post is
   403).
+- **The app is called CruControl** (page titles, top bar, login page,
+  home-screen name); "Cellar" is only the name of the main tab.
 - **Pages are protected by default** like the API (10.1): signed-out page
   visits redirect to `/login?next=…` (`next` must be a path on this site);
   signed-out htmx calls get 401 + `HX-Redirect`. The login page and

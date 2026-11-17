@@ -203,6 +203,8 @@ Mockups (clickable, example data): https://claude.ai/artifact/BF8PpLuh4D1roJLjLk
   to explain itself at length.
 
 ### Look
+- Name: **CruControl** (top bar, page titles, login, home-screen app);
+  "Cellar" is the main tab.
 - Clean, not wine-themed: system font stack (no web fonts), near-white /
   near-black backgrounds, thin dividers rather than boxes, one blue-grey
   accent. Dark mode follows the system setting from day one.

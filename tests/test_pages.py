@@ -114,6 +114,7 @@ def test_login_page_full_and_as_fragment(client):
     assert full.startswith("<!doctype html>")
     assert 'id="login-form"' in full and 'value="/inbox"' in full
     assert 'class="topbar"' not in full  # no nav until signed in
+    assert "<title>Log in · CruControl</title>" in full and "<h1>CruControl</h1>" in full
 
     fragment = client.get("/login?next=/inbox", headers=HTMX)
     assert fragment.status_code == 200
@@ -197,7 +198,7 @@ def test_current_tab_is_marked(auth_client):
     body = text(auth_client.get("/drink-soon"))
     assert body.count('aria-current="page"') == 2  # top tab + "More" in the bottom bar
     assert '<a href="/drink-soon" aria-current="page">Drink soon' in body
-    assert "<title>Drink soon · Cellar</title>" in body
+    assert "<title>Drink soon · CruControl</title>" in body
 
 
 def test_inbox_tab_shows_capture_count(auth_client, session):

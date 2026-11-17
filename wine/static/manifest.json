@@ -1,6 +1,6 @@
 {
-  "name": "Cellar",
-  "short_name": "Cellar",
+  "name": "CruControl",
+  "short_name": "CruControl",
   "description": "Wine inventory",
   "start_url": "/",
   "scope": "/",
