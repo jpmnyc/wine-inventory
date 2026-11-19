@@ -169,3 +169,9 @@ document.addEventListener("click", (event) => {
   if (slot) slot.replaceChildren();
   else history.back();
 });
+
+// Locations: close a rack's "Found one here" panel.
+document.addEventListener("click", (event) => {
+  const close = event.target.closest?.("[data-close-picker]");
+  if (close) close.closest(".found-picker").parentElement.replaceChildren();
+});

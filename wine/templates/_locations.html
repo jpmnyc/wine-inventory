@@ -1,0 +1,162 @@
+{#- The Locations page's live part: everything here re-renders after each
+    count button. `view` is a LocationsView (wine/services/locations.py). -#}
+{% set unit = view.unit %}
+{% set count = view.count %}
+<div id="locations" hx-target="#locations" hx-swap="outerHTML"
+     {% if unit %}hx-vals='{{ {"unit": unit.id}|tojson }}'{% endif %}>
+  <div class="title-row">
+    <h1>Locations</h1>
+    {% if unit and view.racks %}
+    <div class="progress" aria-label="Racks counted">
+      <span>{{ view.racks_counted }} of {{ view.racks|length }} racks counted in {{ unit.name }}</span>
+      <span class="bar"><i style="width: {{ (100 * view.racks_counted / view.racks|length)|round|int }}%"></i></span>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if not unit %}
+  <div class="empty">
+    <p><strong>No storage units yet.</strong></p>
+    <p class="muted">Add your wine fridges and racks under Settings, then count them here.</p>
+  </div>
+  {% else %}
+  <p class="muted intro">Walk each rack. Use − for a bottle that isn't there: it waits in <strong>Not found yet</strong>
+    until you find it somewhere else or finish the count. + is one more than recorded.</p>
+
+  <nav class="unit-tabs" aria-label="Storage units">
+    {% for tab in view.units %}
+    <a class="unit-tab" href="{{ url_for('pages.locations', unit=tab.unit.id) }}"
+       {% if tab.unit.id == unit.id %}aria-current="page"{% endif %}>
+      <strong>{{ tab.unit.name }}</strong>
+      <span class="muted small">{{ tab.bottles }} {{ "bottle" if tab.bottles == 1 else "bottles" }}
+        {%- if tab.inbox_bottles %} · +{{ tab.inbox_bottles }} in Inbox{% endif %}</span>
+    </a>
+    {% endfor %}
+  </nav>
+
+  <div class="loc-grid">
+    <div class="racks">
+      {% for rack in view.racks %}
+      {% set rack_vals = {"rack": rack.number or ""}|tojson %}
+      {% set rack_id = "rack-" ~ loop.index %}
+      <section class="rack{% if rack.counted %} counted{% endif %}" id="{{ rack_id }}" aria-label="Rack {{ rack.number or 'not set' }}">
+        <header class="rack-head">
+          <strong>{% if rack.number %}Rack {{ rack.number }}{% else %}No rack set{% endif %}</strong>
+          <span class="muted small">{{ rack.bottles }} {{ "bottle" if rack.bottles == 1 else "bottles" }}</span>
+          <span class="spacer"></span>
+          <button class="button small" type="button"
+                  hx-get="{{ url_for('pages.found_picker') }}" hx-vals='{{ rack_vals }}'
+                  hx-target="#{{ rack_id }}-found" hx-swap="innerHTML">Found one here</button>
+          <label class="check small">
+            <input type="checkbox" name="counted" value="1" {% if rack.counted %}checked{% endif %}
+                   hx-put="{{ url_for('pages.tick_rack') }}" hx-vals='{{ rack_vals }}' hx-trigger="change"> Counted
+          </label>
+        </header>
+        <div id="{{ rack_id }}-found"></div>
+        {% for row in rack.lots %}
+        {% set lot = row.lot %}
+        <div class="count-row{% if row.missing or row.extra %} changed{% endif %}">
+          <div class="count-wine">{% with wine = lot.wine %}{% include "_wine_line.html" %}{% endwith %}</div>
+          <div class="stepper">
+            <button type="button" aria-label="Not here: one to Not found yet" title="Not here"
+                    hx-post="{{ url_for('pages.count_step', lot_id=lot.id) }}" hx-vals='{"direction": -1}'
+                    {% if row.on_shelf <= 0 and not row.extra %}disabled{% endif %}>−</button>
+            <output>{{ row.on_shelf }}</output>
+            <button type="button" aria-label="One more here" title="One more here"
+                    hx-post="{{ url_for('pages.count_step', lot_id=lot.id) }}" hx-vals='{"direction": 1}'>+</button>
+          </div>
+          <div class="count-delta small">
+            {%- if row.missing %}<span class="to-not-found">{{ row.missing }} not here</span>{% endif %}
+            {%- if row.extra %}<span class="was">{{ row.extra }} more than recorded</span>{% endif %}
+            {%- if lot.unaccounted_qty and not row.missing %}<span class="muted">{{ lot.unaccounted_qty }} not found since {{ lot.unaccounted_since|nice_date }}</span>{% endif %}
+          </div>
+        </div>
+        {% endfor %}
+        {% for placed in rack.placed %}
+        {% set change = placed.change %}
+        <div class="count-row changed">
+          <div class="count-wine">{% with wine = change.lot.wine %}{% include "_wine_line.html" %}{% endwith %}</div>
+          <div class="placed-qty"><strong>{{ change.quantity }}</strong></div>
+          <div class="count-delta small">
+            {% if change.is_new_bottle %}<span class="found">Extra bottle</span> <span class="muted">not on record</span>
+            {% else %}<span class="found">Found here</span>
+              <span class="muted">was {{ change.lot.storage_unit.name if change.lot.storage_unit else "no location" }}
+                {%- if change.lot.rack_number %} · {{ change.lot.rack_number }}{% endif %}</span>{% endif %}
+            <button class="link-button" type="button"
+                    hx-delete="{{ url_for('pages.undo_change', change_id=change.id) }}">Undo</button>
+          </div>
+        </div>
+        {% endfor %}
+      </section>
+      {% else %}
+      <div class="empty">
+        <p><strong>No bottles recorded in {{ unit.name }}.</strong></p>
+        <p class="muted">Found some here anyway? Add them with Add wine, or on a wine's page with Add bottles.</p>
+      </div>
+      {% endfor %}
+
+      {% if view.captures %}
+      <section class="rack inbox-rack" aria-label="Inbox, not processed yet">
+        <header class="rack-head">
+          <strong>Inbox, not processed yet</strong>
+          <span class="spacer"></span>
+          {% set n = view.captures|sum(attribute="quantity") %}
+          <span class="pill">{{ n }} {{ "bottle" if n == 1 else "bottles" }}</span>
+        </header>
+        {% for c in view.captures %}
+        <div class="count-row">
+          <div class="count-wine">
+            {%- if c.producer %}<strong>{{ c.producer }}</strong>{% if c.wine_name %} {{ c.wine_name }}{% endif %}{% if c.vintage %} {{ c.vintage }}{% endif %}
+            {%- else %}Label photo{% endif %}
+            <span class="muted"> · {% if c.rack_number %}rack {{ c.rack_number }}{% else %}no rack{% endif %}</span>
+          </div>
+          <div class="placed-qty"><strong>{{ c.quantity }}</strong></div>
+          <div class="count-delta"><a class="button small" href="{{ url_for('pages.capture_detail', capture_id=c.id) }}">Process</a></div>
+        </div>
+        {% endfor %}
+      </section>
+      {% endif %}
+    </div>
+
+    <aside class="not-found-panel" aria-label="Not found yet">
+      <header><strong>Not found yet</strong> <span class="not-found-n">{{ view.not_found_total }}</span></header>
+      {% for item in view.not_found %}
+      <div class="not-found-item">
+        <div>{% with wine = item.lot.wine %}{% include "_wine_line.html" %}{% endwith %}
+          <div class="muted small">From {{ item.lot.storage_unit.name if item.lot.storage_unit else "no location" }}
+            {%- if item.lot.rack_number %} · rack {{ item.lot.rack_number }}{% endif %}
+            {%- if item.earlier %} · {{ item.earlier }} missing since {{ item.since|nice_date }}{% endif %}</div>
+        </div>
+        <strong>{{ item.bottles }}</strong>
+      </div>
+      {% else %}
+      <p class="muted small">Empty. Bottles you mark as not here wait here while you keep counting.</p>
+      {% endfor %}
+      <p class="muted small">Found one on another rack or in another unit? Open that rack and use <strong>Found one here</strong>.</p>
+      {% if view.no_location_bottles %}
+      <p class="muted small">{{ view.no_location_bottles }} {{ "bottle has" if view.no_location_bottles == 1 else "bottles have" }} no location set, so no unit lists {{ "it" if view.no_location_bottles == 1 else "them" }}.</p>
+      {% endif %}
+    </aside>
+  </div>
+  {% endif %}
+
+  {% if count %}
+  <div class="count-bar">
+    <strong>Count in progress</strong>
+    <span class="muted">started {{ view.started_at|local|nice_date }} · {{ view.changes }} {{ "change" if view.changes == 1 else "changes" }}
+      · {{ view.not_found_total }} not found yet · saved as you go</span>
+    <span class="spacer"></span>
+    <button class="button" type="button" hx-delete="{{ url_for('pages.cancel_count') }}"
+            hx-confirm="Cancel this count? Every change in it is thrown away.">Cancel count</button>
+    <a class="button primary" href="{{ url_for('pages.finish_page', unit=unit.id if unit else none) }}">Finish count…</a>
+  </div>
+  {% endif %}
+</div>
+{%- if oob_flash %}
+{#- An htmx response: refresh the messages too (and clear the last ones). #}
+<div id="flash" aria-live="polite" hx-swap-oob="true">
+  {%- for category, message in get_flashed_messages(with_categories=true) %}
+  <p class="flash{% if category == 'error' %} flash-error{% endif %}" role="status">{{ message }}</p>
+  {%- endfor %}
+</div>
+{%- endif %}

@@ -1,0 +1,38 @@
+{#- "Found one here" for one rack: from Not found yet, a cellar search, or a
+    new wine for the Inbox. Swapped into that rack; its buttons re-render #locations. -#}
+{% set rack_vals = {"rack": rack or ""}|tojson %}
+<div class="found-picker" hx-vals='{{ rack_vals }}'>
+  <div class="found-head">
+    <span class="muted small">Put a bottle on {% if rack %}rack {{ rack }}{% else %}the no-rack shelf{% endif %}:</span>
+    <span class="spacer"></span>
+    <button class="link-button small" type="button" data-close-picker>Close</button>
+  </div>
+  {% if view.not_found %}
+  <div class="pick-list">
+    {% for item in view.not_found %}
+    <button class="pick" type="button" hx-post="{{ url_for('pages.found_here') }}"
+            hx-vals='{{ {"lot_id": item.lot.id}|tojson }}'>
+      {% with wine = item.lot.wine %}{% include "_wine_line.html" %}{% endwith %}
+      <span class="muted small">{{ item.bottles }} not found</span>
+    </button>
+    {% endfor %}
+  </div>
+  <span class="muted small">Or a bottle that isn't missing:</span>
+  {% endif %}
+  <label class="field found-search"><span class="visually-hidden">Search the cellar</span>
+    <input type="search" name="q" placeholder="Search the cellar" autocomplete="off"
+           hx-get="{{ url_for('pages.found_search') }}" hx-trigger="input changed delay:250ms, search"
+           hx-target="next .pick-results" hx-swap="innerHTML"></label>
+  <div class="pick-results"></div>
+  <details class="found-new">
+    <summary class="button small">+ New wine, not in the cellar</summary>
+    <form class="found-new-form" hx-post="{{ url_for('pages.found_new_wine') }}">
+      <p class="muted small">It goes to the Inbox on this rack, where you fill in the rest.</p>
+      <label class="field">Producer <input name="producer" required></label>
+      <label class="field">Wine name <input name="wine_name"></label>
+      <label class="field">Vintage <input name="vintage" inputmode="numeric" maxlength="4"></label>
+      <label class="field">Bottles <input name="quantity" type="number" min="1" value="1"></label>
+      <div class="form-actions"><button class="button primary small" type="submit">Add to Inbox</button></div>
+    </form>
+  </details>
+</div>

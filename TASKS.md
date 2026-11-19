@@ -654,12 +654,23 @@ any order once the phase's first task is complete.
   capture (newest first). Capture dates show in local time: the container
   now sets `TZ` (default America/New_York) and ships `tzdata`.
 
-### [ ] 10.6 Locations and stock count
+### [x] 10.6 Locations and stock count
 - `/locations`: units with counts, racks, −/+ per lot, Not found yet panel,
   Found one here (from not-found, from cellar search, or new wine → Inbox),
   Counted ticks and progress, Finish count with resolutions, Cancel count.
 - **Done when:** a count started on one device can be continued on another
   and finished.
+- Settled in 10.6: the first change starts the count (no Start button); it
+  lives on the server, so any device picks it up on load. − takes back an
+  extra first, else marks one missing; + brings a missing one back first,
+  else counts one extra. Found one here offers Not found yet (back on its own
+  rack that just undoes the missing), a cellar search (a bottle of a wine with
+  bottles on another shelf is a move: missing there, placed here; with none on
+  a shelf it's an extra bottle not on record), or a new wine, which becomes an
+  Inbox capture on that rack with the note "Found during a stock count".
+  Racks list only lots with bottles (or changes in this count), in natural
+  order, unracked last. Finish count is its own page with Keep looking /
+  Drunk / Gone per lot still not found; Cancel count asks first.
 
 ### [ ] 10.7 Phone: Opened one
 - Phone home: search, Drink soon, Recently opened; wine view with locations;

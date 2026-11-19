@@ -19,7 +19,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from wine.exceptions import ConflictError, NotFoundError
-from wine.models import BottleLot, CountChange, CountRack, StockCount, StorageUnit, TastingEvent
+from wine.models import (
+    BottleLot,
+    CountChange,
+    CountRack,
+    StockCount,
+    StorageUnit,
+    TastingEvent,
+    Wine,
+)
 from wine.models.count import CHANGE_KINDS
 from wine.validation import ValidationError, clean_text
 
@@ -40,17 +48,17 @@ class Tally:
     placed_out: int = 0  # placed elsewhere from this lot's not-found bottles
 
 
-def _tallies(count: StockCount) -> dict[int, Tally]:
-    tallies: dict[int, Tally] = defaultdict(Tally)
+def tallies(count: StockCount) -> dict[int, Tally]:
+    by_lot: dict[int, Tally] = defaultdict(Tally)
     for change in count.changes:
-        t = tallies[change.lot_id]
+        t = by_lot[change.lot_id]
         if change.kind == "missing":
             t.missing += change.quantity
         elif change.kind == "extra":
             t.extra += change.quantity
         elif not change.is_new_bottle:
             t.placed_out += change.quantity
-    return tallies
+    return by_lot
 
 
 def on_shelf(lot: BottleLot, t: Tally) -> int:
@@ -109,6 +117,32 @@ def add_change(
     is_new_bottle: bool = False,
 ) -> StockCount:
     count = _open_count(session)
+    _append_change(
+        session,
+        count,
+        kind=kind,
+        lot_id=lot_id,
+        quantity=quantity,
+        storage_unit_id=storage_unit_id,
+        rack_number=rack_number,
+        is_new_bottle=is_new_bottle,
+    )
+    session.commit()
+    return count
+
+
+def _append_change(
+    session: Session,
+    count: StockCount,
+    *,
+    kind: str,
+    lot_id: int,
+    quantity: int = 1,
+    storage_unit_id: int | None = None,
+    rack_number: str | None = None,
+    is_new_bottle: bool = False,
+) -> CountChange:
+    """Check and add one change to the count, without committing."""
     if kind not in CHANGE_KINDS:
         raise ValidationError("kind", f"must be one of: {', '.join(CHANGE_KINDS)}")
     lot = session.get(BottleLot, lot_id)
@@ -123,6 +157,7 @@ def add_change(
     change = CountChange(
         kind=kind,
         lot=lot,
+        lot_id=lot.id,  # tallies() reads it before the flush
         quantity=quantity,
         storage_unit=unit,
         rack_number=rack_number,
@@ -130,7 +165,7 @@ def add_change(
     )
     change.validate()  # field combinations, before the numbers below
 
-    t = _tallies(count)[lot.id]
+    t = tallies(count)[lot.id]
     if kind == "missing" and quantity > on_shelf(lot, t):
         raise ValidationError(
             "quantity", f"only {on_shelf(lot, t)} of this lot are on the shelf to mark missing"
@@ -138,8 +173,7 @@ def add_change(
     if kind == "placed" and not is_new_bottle and quantity > not_found(lot, t):
         raise ValidationError("quantity", f"only {not_found(lot, t)} of this lot are not found yet")
     count.changes.append(change)
-    session.commit()
-    return count
+    return change
 
 
 def remove_change(session: Session, change_id: int) -> StockCount:
@@ -148,7 +182,7 @@ def remove_change(session: Session, change_id: int) -> StockCount:
     change = next((c for c in count.changes if c.id == change_id), None)
     if change is None:
         raise NotFoundError("count change", change_id)
-    t = _tallies(count)[change.lot_id]
+    t = tallies(count)[change.lot_id]
     if change.kind == "missing" and not_found(change.lot, t) - change.quantity < 0:
         raise ConflictError(
             "Some of these bottles were already found on another rack. Undo that first.",
@@ -161,6 +195,125 @@ def remove_change(session: Session, change_id: int) -> StockCount:
         )
     count.changes.remove(change)
     session.commit()
+    return count
+
+
+# --- what the Locations page's buttons do -----------------------------------------------
+# The page starts a count with its first change, and turns − / + / "Found one
+# here" into the change records above. Each is one transaction.
+
+
+def ensure_count(session: Session) -> StockCount:
+    """The open count, or a new one (the first change on the Locations page starts it)."""
+    count = current_count(session)
+    return count if count is not None else start_count(session)
+
+
+def _latest(count: StockCount, lot_id: int, kind: str) -> CountChange | None:
+    return next((c for c in reversed(count.changes) if c.lot_id == lot_id and c.kind == kind), None)
+
+
+def step(session: Session, lot_id: int, direction: int) -> StockCount:
+    """− (direction -1): takes back a bottle counted as extra, else one isn't here.
+    + (direction +1): a bottle marked missing turned up after all, else one more
+    than recorded."""
+    count = ensure_count(session)
+    lot = session.get(BottleLot, lot_id)
+    if lot is None:
+        raise NotFoundError("lot", lot_id)
+    t = tallies(count)[lot_id]
+    if direction < 0:
+        extra = _latest(count, lot_id, "extra")
+        if extra is not None:
+            return _undo_one(session, extra)
+        if on_shelf(lot, t) <= 0:
+            raise ConflictError("There are no bottles of this lot left on the shelf.")
+        return add_change(session, kind="missing", lot_id=lot_id)
+    missing = _latest(count, lot_id, "missing")
+    if missing is not None and not_found(lot, t) > 0:
+        return _undo_one(session, missing)
+    return add_change(session, kind="extra", lot_id=lot_id)
+
+
+def _undo_one(session: Session, change: CountChange) -> StockCount:
+    """Take one bottle off a change: remove it, or shrink one that covers several
+    (made through the API)."""
+    if change.quantity == 1:
+        return remove_change(session, change.id)
+    change.quantity -= 1
+    session.commit()
+    return change.count
+
+
+def place(
+    session: Session, lot_id: int, storage_unit_id: int, rack_number: str | None
+) -> StockCount:
+    """A bottle from Not found yet is on this rack. Back on its own rack, that
+    just undoes a "missing"; anywhere else it's placed there."""
+    count = ensure_count(session)
+    lot = session.get(BottleLot, lot_id)
+    if lot is None:
+        raise NotFoundError("lot", lot_id)
+    rack = clean_text(rack_number, "rack_number", max_len=50)
+    missing = _latest(count, lot_id, "missing")
+    if _same_place(lot, storage_unit_id, rack) and missing is not None:
+        return _undo_one(session, missing)
+    return add_change(
+        session, kind="placed", lot_id=lot_id, storage_unit_id=storage_unit_id, rack_number=rack
+    )
+
+
+def source_lot(
+    session: Session, count: StockCount | None, wine: Wine, storage_unit_id: int, rack: str | None
+) -> BottleLot | None:
+    """Where a bottle of this wine found on this rack most likely came from: a
+    lot of it elsewhere that still has bottles on the shelf."""
+    by_lot = tallies(count) if count is not None else {}
+    for lot in sorted(wine.lots, key=lambda x: -x.id):
+        if (
+            not _same_place(lot, storage_unit_id, rack)
+            and on_shelf(lot, by_lot.get(lot.id, Tally())) > 0
+        ):
+            return lot
+    return None
+
+
+def found_here(
+    session: Session, wine_id: int, storage_unit_id: int, rack_number: str | None
+) -> StockCount:
+    """A bottle of this wine is on this rack, though none is missing: it moved
+    here from another lot (missing there, placed here, together), or, if none
+    is on a shelf anywhere, it's an extra bottle not on record."""
+    count = ensure_count(session)
+    wine = session.get(Wine, wine_id)
+    if wine is None:
+        raise NotFoundError("wine", wine_id)
+    if not wine.lots:
+        raise ValidationError(
+            "wine_id", "this wine has no bottles on record; use Add bottles on its page"
+        )
+    rack = clean_text(rack_number, "rack_number", max_len=50)
+    source = source_lot(session, count, wine, storage_unit_id, rack)
+    try:
+        if source is not None:
+            here = {"storage_unit_id": storage_unit_id, "rack_number": rack}
+            _append_change(session, count, kind="missing", lot_id=source.id)
+            _append_change(session, count, kind="placed", lot_id=source.id, **here)
+        else:
+            newest = max(wine.lots, key=lambda x: x.id)
+            _append_change(
+                session,
+                count,
+                kind="placed",
+                lot_id=newest.id,
+                storage_unit_id=storage_unit_id,
+                rack_number=rack,
+                is_new_bottle=True,
+            )
+        session.commit()
+    except BaseException:
+        session.rollback()
+        raise
     return count
 
 
@@ -193,7 +346,7 @@ def set_rack_counted(
 def count_state(session: Session, count: StockCount) -> dict[str, Any]:
     """The open count: its changes, ticked racks, and per-lot numbers for every lot
     with changes or with bottles still not found from an earlier count."""
-    tallies = _tallies(count)
+    by_lot = tallies(count)
     earlier = session.scalars(select(BottleLot).where(BottleLot.unaccounted_qty > 0))
     lots = {lot.id: lot for lot in earlier}
     lots.update({c.lot_id: c.lot for c in count.changes})
@@ -206,8 +359,8 @@ def count_state(session: Session, count: StockCount) -> dict[str, Any]:
             {
                 "lot": lot,
                 "recorded_quantity": lot.quantity,
-                "on_shelf": on_shelf(lot, tallies[lot.id]),
-                "not_found": not_found(lot, tallies[lot.id]),
+                "on_shelf": on_shelf(lot, by_lot[lot.id]),
+                "not_found": not_found(lot, by_lot[lot.id]),
             }
             for lot in sorted(lots.values(), key=lambda lot: lot.id)
         ],
@@ -231,7 +384,7 @@ def finish_count(
     """
     today = today or date.today()
     count = _open_count(session)
-    tallies = _tallies(count)
+    by_lot = tallies(count)
     lots = {
         lot.id: lot
         for lot in session.scalars(select(BottleLot).where(BottleLot.unaccounted_qty > 0))
@@ -250,7 +403,7 @@ def finish_count(
         # 1. Shelf counts and the not-found pool, from each lot's current quantity.
         pools: dict[int, int] = {}
         for lot in lots.values():
-            t = tallies[lot.id]
+            t = by_lot[lot.id]
             # A bottle marked missing may since have been logged as opened from
             # this lot (quantity already went down): don't take it off twice.
             missing = min(t.missing, max(lot.quantity + t.extra, 0))

@@ -25,6 +25,7 @@ from wine.pages import (  # noqa: E402, F401
     cellar,
     display,
     inbox,
+    locations,
     placeholders,
     wine,
     wine_form,

@@ -1,0 +1,13 @@
+{#- Cellar search results in "Found one here". -#}
+{% for r in results %}
+<button class="pick" type="button" hx-post="{{ url_for('pages.found_here') }}"
+        hx-vals='{{ {"wine_id": r.wine.id}|tojson }}' hx-target="#locations" hx-swap="outerHTML">
+  {% with wine = r.wine %}{% include "_wine_line.html" %}{% endwith %}
+  <span class="muted small">
+    {%- if r.source %}move from {{ r.source.storage_unit.name if r.source.storage_unit else "no location" }}
+      {%- if r.source.rack_number %} · {{ r.source.rack_number }}{% endif %}
+    {%- else %}extra bottle{% endif %}</span>
+</button>
+{% else %}
+{% if q.strip() %}<p class="muted small">Not in the cellar. Add it as a new wine below.</p>{% endif %}
+{% endfor %}

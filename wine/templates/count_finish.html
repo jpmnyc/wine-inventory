@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+{% set unit = view.unit %}
+<section class="page count-finish">
+  <h1>Finish count</h1>
+  <p class="muted">
+    {%- set parts = [] %}
+    {%- if view.moved %}{% set _ = parts.append(view.moved ~ (" bottle" if view.moved == 1 else " bottles") ~ " found in a new spot") %}{% endif %}
+    {%- if view.extra %}{% set _ = parts.append(view.extra ~ " more than recorded") %}{% endif %}
+    {{- parts|join(" · ") if parts else "No bottles moved." -}}
+  </p>
+  <form hx-post="{{ url_for('pages.finish') }}" {% if unit %}hx-vals='{{ {"unit": unit.id}|tojson }}'{% endif %}>
+    {% if view.not_found %}
+    <h2>Still not found: what happened?</h2>
+    <div class="resolutions">
+      {% for item in view.not_found %}
+      <fieldset class="resolution">
+        <legend>{% with wine = item.lot.wine %}{% include "_wine_line.html" %}{% endwith %} <strong>× {{ item.bottles }}</strong></legend>
+        <span class="muted small">From {{ item.lot.storage_unit.name if item.lot.storage_unit else "no location" }}
+          {%- if item.lot.rack_number %} · rack {{ item.lot.rack_number }}{% endif %}</span>
+        <span class="segmented">
+          {% for value, label in [("keep", "Keep looking"), ("drunk", "Drunk"), ("gone", "Gone")] %}
+          <label><input type="radio" name="resolution-{{ item.lot.id }}" value="{{ value }}" {% if value == "keep" %}checked{% endif %}> {{ label }}</label>
+          {% endfor %}
+        </span>
+      </fieldset>
+      {% endfor %}
+    </div>
+    <p class="muted small"><strong>Drunk</strong> logs a tasting with no date or rating. <strong>Gone</strong> (gift, broken, sold)
+      just removes it. <strong>Keep looking</strong> leaves it in Not found yet for next time.</p>
+    {% endif %}
+    <div class="form-actions">
+      <button class="button primary" type="submit">Finish count</button>
+      <a class="button" href="{{ url_for('pages.locations', unit=unit.id if unit else none) }}">Keep counting</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

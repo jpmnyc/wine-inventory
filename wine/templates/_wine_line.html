@@ -1,0 +1,4 @@
+{#- One wine on a line: type dot, producer, name, vintage. Needs `wine`. -#}
+<span class="dot t-{{ fold(wine.wine_type) }}" title="{{ wine.wine_type|capitalize }}"></span>
+<span class="wine-line"><strong>{{ wine.producer }}</strong>
+  {%- if wine.wine_name %} {{ wine.wine_name }}{% endif %} {{ wine.vintage|vintage }}</span>

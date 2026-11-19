@@ -17,9 +17,9 @@ end of task 7.2.
 
 | | |
 |---|---|
-| Done | Tasks **0.1 – 8.3**, **9.1 – 9.3**, **10.1 – 10.5** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
+| Done | Tasks **0.1 – 8.3**, **9.1 – 9.3**, **10.1 – 10.6** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
 | Remaining | Household access (`DEPLOY.md` §11; `wine.patrickmahoney.com` redirect done); off-site Hyper Backup (skipped for now, §9); then Phase 9 (backend additions for the UI) and Phase 10 (UI) in `TASKS.md`. UI designed 2026-11-16: `DESIGN.md` "User Interface". |
-| Tests | 763 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
+| Tests | 786 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
 | Repo | Private GitHub repo `jpmnyc/wine-inventory`, branch `main`. |
 | Tags | One annotated tag per task: `task-0.1` … `task-8.3` (no `task-4.2`; see 3.2). |
 | Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings → `0007` tasting date nullable → `0008` captures → `0009` stock counts. |
@@ -245,6 +245,13 @@ timestamps ISO UTC with `Z`; state-changing requests without a JSON body send
   (compose.yaml, default America/New_York) so `date.today()` agrees with the
   household's evening, not UTC's next morning. Checked in the built
   linux/amd64 image at 21:02 EST: `date.today()` 2026-11-18, UTC already the 19th.
+- **The stock count's page operations live in the counts service** (10.6):
+  `step`, `place` and `found_here` turn −, + and Found one here into 9.3's
+  change records (each one transaction; the first starts the count), and
+  `wine/services/locations.py` builds the page's view of one unit with the
+  open count laid over it. Every button re-renders `#locations`; the unit
+  rides along in its `hx-vals`, and fragment responses carry the flash
+  messages out of band.
 - **Every wine has a country** (0010): NOT NULL in the database, required by
   the model validator, `POST /wines` and Inbox processing (`wine.country`),
   and PATCH can't clear it. Region stays optional. The migration refuses to
@@ -438,6 +445,9 @@ Things that cost time or would have bitten in production — worth remembering.
   tomorrow's date, and anything defaulting to "today" (Opened one, purchase
   dates, the future-date check on tastings) would have rolled over after
   7–8 pm in New York. Fixed with `TZ` + `tzdata` in the image.
+- **A CountChange built with `lot=` has no `lot_id` until a flush** (10.6),
+  so `tallies()` missed it within the same transaction and `found_here`'s
+  "placed" check saw no missing bottle. `_append_change` sets both.
 - **htmx logs every 4xx as a console error** (10.4), including the deliberate
   409 "you already have this wine" and 422 form re-renders. Not a bug.
 
