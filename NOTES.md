@@ -232,6 +232,9 @@ timestamps ISO UTC with `Z`; state-changing requests without a JSON body send
   hint shows the same while typing. Grapes are typed by name and created on
   save if new (`varietals_by_name`, case-insensitive like the uniqueness
   rule). The last unit and rack used are kept in the session cookie.
+  Region suggestions follow the Country field: only regions already used
+  with that country (ignoring case and accents), every region while it's
+  empty, none for a country not used yet.
 - **Pages are protected by default** like the API (10.1): signed-out page
   visits redirect to `/login?next=…` (`next` must be a path on this site);
   signed-out htmx calls get 401 + `HX-Redirect`. The login page and

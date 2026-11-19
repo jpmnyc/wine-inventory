@@ -8,6 +8,7 @@ from typing import Any, Protocol
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from wine.db import fold
 from wine.exceptions import ConflictError, NotFoundError
 from wine.models import BottleLot, TastingEvent, Varietal, Wine, WineVarietal
 from wine.services.drink_window import DEFAULT_SOON_YEARS, drink_status
@@ -167,8 +168,12 @@ def find_similar(
     return list(session.scalars(stmt.order_by(Wine.wine_name, Wine.id)))
 
 
-def form_suggestions(session: Session) -> dict[str, list[str]]:
-    """Values already used, offered as you type so spellings stay consistent."""
+def form_suggestions(session: Session) -> dict[str, Any]:
+    """Values already used, offered as you type so spellings stay consistent.
+
+    Regions come with the countries they've been used with, keyed by the
+    folded country name, so the form can offer only that country's regions.
+    """
 
     def used(column) -> list[str]:
         rows = session.scalars(
@@ -176,10 +181,23 @@ def form_suggestions(session: Session) -> dict[str, list[str]]:
         )
         return list(rows)
 
+    regions_by_country: dict[str, list[str]] = {}
+    pairs = session.execute(
+        select(Wine.country, Wine.region)
+        .where(Wine.country.is_not(None), Wine.region.is_not(None))
+        .distinct()
+        .order_by(Wine.region.collate("NOCASE"))
+    )
+    for country, region in pairs:
+        regions = regions_by_country.setdefault(fold(country), [])
+        if region not in regions:
+            regions.append(region)
+
     return {
         "producers": used(Wine.producer),
         "countries": used(Wine.country),
         "regions": used(Wine.region),
+        "regions_by_country": regions_by_country,
         "sources": used(BottleLot.purchase_source),
         "varietals": used(Varietal.name),
     }

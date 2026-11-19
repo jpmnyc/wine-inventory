@@ -343,3 +343,35 @@ def test_every_new_route_needs_login(client, cellar):
     for url in [ADD, f"/wines/{cellar['ridge']}/edit", f"/wines/{cellar['ridge']}/lots/new"]:
         resp = client.get(url)
         assert resp.status_code == 302 and re.match(r"/login", resp.headers["Location"])
+
+
+def test_region_suggestions_follow_the_country(auth_client, session, cellar):
+    session.add_all(
+        [
+            Wine(producer="Ridge", wine_type="red", country="USA", region="Sonoma County"),
+            Wine(producer="Jaboulet", wine_type="red", country="France", region="Rhône"),
+            Wine(producer="Chave", wine_type="red", country="france", region="Rhône"),
+        ]
+    )
+    session.commit()
+
+    def regions(body):
+        datalist = re.search(r'<datalist id="dl-regions">(.*?)</datalist>', body).group(1)
+        return re.findall(r'<option value="([^"]*)">', datalist)
+
+    assert regions(text(auth_client.get(ADD))) == ["Rhône", "Sonoma County"]  # no country yet
+    data = re.search(
+        r'<script type="application/json" id="regions-data">(.*?)</script>',
+        text(auth_client.get(ADD)),
+    )
+    assert '"usa": ["Sonoma County"]' in data.group(1) and '"france": ["Rhône"]' in data.group(1)
+
+    page = text(auth_client.get(f"/wines/{cellar['ridge']}/edit"))
+    assert regions(page) == ["Rhône", "Sonoma County"]  # Ridge in the fixture has no country
+
+    session.get(Wine, cellar["ridge"]).country = "usa"
+    session.commit()
+    assert regions(text(auth_client.get(f"/wines/{cellar['ridge']}/edit"))) == ["Sonoma County"]
+    session.get(Wine, cellar["ridge"]).country = "Chile"
+    session.commit()
+    assert regions(text(auth_client.get(f"/wines/{cellar['ridge']}/edit"))) == []

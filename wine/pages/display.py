@@ -4,6 +4,7 @@ import datetime as dt
 
 from flask import Flask
 
+from wine.db import fold
 from wine.services.photos import photo_url
 
 TYPE_LABELS = {
@@ -62,6 +63,7 @@ def init_app(app: Flask) -> None:
     app.add_template_filter(window_years)
     app.add_template_filter(vintage)
     app.add_template_global(photo_url)
+    app.add_template_global(fold)
     app.add_template_filter(nice_date)
     app.add_template_filter(stars)
     app.add_template_filter(TYPE_LABELS.get, "type_label")

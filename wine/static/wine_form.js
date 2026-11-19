@@ -126,6 +126,23 @@ async function lookUpBarcode() {
   fillIfEmpty("wine_name", result.name);
 }
 
+// --- region suggestions follow the country ----------------------------------------------
+
+/** Like the server's fold(): ignore case and accents. */
+const fold = (text) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim();
+
+function showRegionsFor(country) {
+  const data = JSON.parse($("regions-data").textContent);
+  // No country yet: every region. A country: only its regions (none if it's new).
+  const regions = country.trim() ? data.byCountry[fold(country)] ?? [] : data.all;
+  $("dl-regions").replaceChildren(...regions.map((name) => new Option(name)));
+}
+
+// Delegated: the form is swapped out when it re-renders after an error.
+document.addEventListener("input", (event) => {
+  if (event.target.id === "f-country") showRegionsFor(event.target.value);
+});
+
 // --- grape rows --------------------------------------------------------------------------
 
 document.addEventListener("click", (event) => {
