@@ -383,3 +383,5 @@ legend { font-weight: 600; font-size: 1.05rem; margin-bottom: .6rem; }
 @media (max-width: 700px) {
   .grid .wide { grid-column: auto; }
 }
+/* While the Add bottles form is open, its button below would just open it again. */
+#add-bottles:not(:empty) + .actions [hx-get$="/lots/new"] { display: none; }
