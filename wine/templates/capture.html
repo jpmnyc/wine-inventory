@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block scripts %}<script src="{{ static_url('wine_form.js') }}" type="module"></script>{% endblock %}
+{% block content %}
+<section class="page wine-form-page capture-page">
+  <p class="back"><a href="{{ url_for('pages.inbox') }}">← Inbox</a></p>
+  <div class="title-row">
+    <h1>Process capture</h1>
+    <button type="button" class="button danger" hx-delete="{{ url_for('pages.discard_capture', capture_id=capture.id) }}"
+            hx-confirm="Discard this capture{{ ' and its photo' if capture.photo_path }}? The bottles won't be added.">Discard</button>
+  </div>
+  <div class="form-layout capture-layout">
+    <aside class="helpers">
+      <section class="helper">
+        <h2>{{ "Label" if capture.photo_path else "Captured" }}</h2>
+        {% if capture.photo_path %}
+        <a href="{{ photo_url(capture.photo_path) }}" target="_blank" rel="noopener">
+          <img class="label-photo" src="{{ photo_url(capture.photo_path) }}" alt="Label photo"></a>
+        {% endif %}
+        <dl class="capture-facts small">
+          <dt>Bottles</dt><dd>{{ capture.quantity }}</dd>
+          {% if capture.storage_unit %}<dt>Location</dt><dd>{{ capture.storage_unit.name }}{% if capture.rack_number %} · rack {{ capture.rack_number }}{% endif %}</dd>{% endif %}
+          {% if capture.barcode %}<dt>Barcode</dt><dd>{{ capture.barcode|printed_barcode }}</dd>{% endif %}
+          {% if capture.note %}<dt>Note</dt><dd>{{ capture.note }}</dd>{% endif %}
+          <dt>Captured</dt><dd>{{ capture.captured_at|local|nice_date }}</dd>
+        </dl>
+        {% if ocr_status == "done" %}
+        <h3>Text read from the label</h3>
+        <pre id="ocr-text">{{ capture.ocr_text or "(no text found)" }}</pre>
+        {% if capture.vintage_guess %}
+        <p class="small">Vintage looks like <strong>{{ capture.vintage_guess }}</strong>
+          {%- if capture.vintage is none %}; it's filled in below, check it{% endif %}.</p>
+        {% endif %}
+        {% elif ocr_status == "unavailable" %}
+        <p class="muted small">The label couldn't be read (text recognition isn't available right now). Opening this capture again will try again.</p>
+        {% endif %}
+      </section>
+    </aside>
+
+    <div class="capture-main">
+      {% if matches %}
+      <section class="matches notice" aria-label="Possible matches">
+        <p><strong>{{ "This may be a wine you have" if matches|length == 1 else "These may be wines you have" }}:</strong></p>
+        <ul class="similar-list">
+          {% for m in matches %}
+          <li>
+            <a href="{{ url_for('pages.wine_detail', wine_id=m.wine.id) }}" target="_blank" rel="noopener">
+              <strong>{{ m.wine.producer }}</strong>{% if m.wine.wine_name %} {{ m.wine.wine_name }}{% endif %} {{ m.wine.vintage|vintage }}</a>
+            {%- set known_vintage = capture.vintage is not none or capture.vintage_guess is not none %}
+            <span class="muted">· {{ bottles.get(m.wine.id, 0) }} on hand ·
+              {{ "same barcode" if m.matched_on == "barcode" else "same name" }}
+              {%- if m.kind != "same_wine" %}, {{ "other vintage" if known_vintage else "vintage not known yet" }}{% endif %}</span>
+            {% if m.kind == "same_wine" %}
+            <button type="button" class="button primary small"
+                    hx-post="{{ form_action }}" hx-target="#flash" hx-swap="innerHTML"
+                    hx-include="#wine-form [name=quantity], #wine-form [name=price], #wine-form [name=purchase_date], #wine-form [name=purchase_source], #wine-form [name=storage_unit_id], #wine-form [name=rack_number]"
+                    hx-vals='{"wine_id": "{{ m.wine.id }}"}'>Add these bottles to this wine</button>
+            {% elif like and like.id == m.wine.id %}
+            <span class="small">Its details are filled in below.</span>
+            {% else %}
+            <a class="button small" href="{{ url_for('pages.capture_detail', capture_id=capture.id, like=m.wine.id) }}">Use its details</a>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        <p class="muted small">Otherwise, add it as a new wine below.</p>
+      </section>
+      {% endif %}
+      {% include "_wine_form.html" %}
+    </div>
+  </div>
+  {% include "_wine_form_support.html" %}
+</section>
+{% endblock %}

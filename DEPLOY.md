@@ -125,7 +125,9 @@ on the NAS.
    ALERT_EMAIL=you@gmail.com
    ```
    `DATA_DIR`, `SESSION_COOKIE_SECURE`, `PROXY_FIX_X_FOR` and `BIND` are set
-   by `compose.yaml` — don't add them here.
+   by `compose.yaml` — don't add them here. `TZ` defaults to
+   `America/New_York` there (what "today" means for tastings, purchases and
+   captures); put `TZ=...` in `deploy/.env` only to change it.
 5. `chmod 600 /volume1/WineInventory/config/.env`
 
 ## 6. Compose settings: `app/deploy/.env`

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page inbox">
+  <h1>Inbox</h1>
+  {% if captures %}
+  <p class="totals">
+    <span><strong>{{ captures|length }}</strong> {{ "capture" if captures|length == 1 else "captures" }}</span>
+    <span><strong>{{ bottles }}</strong> {{ "bottle" if bottles == 1 else "bottles" }} waiting to be added to the cellar</span>
+  </p>
+  <div class="table-wrap">
+    <table class="wines captures" data-rows>
+      <thead>
+        <tr>
+          <th class="col-thumb"><span class="visually-hidden">Photo</span></th>
+          <th>What's known</th>
+          <th class="num">Bottles</th>
+          <th class="col-location">Location</th>
+          <th class="col-note">Note</th>
+          <th class="col-when">Captured</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in captures %}
+        {% set href = url_for('pages.capture_detail', capture_id=c.id) %}
+        <tr data-href="{{ href }}">
+          <td class="col-thumb">
+            {%- if c.photo_path %}<img class="thumb" src="{{ photo_url(c.photo_path) }}" alt="" loading="lazy">
+            {%- else %}<span class="thumb none" aria-hidden="true"></span>{% endif -%}
+          </td>
+          <td class="wine">
+            <a href="{{ href }}">
+              {%- if c.producer %}<span class="producer">{{ c.producer }}</span>
+                {%- if c.wine_name %} <span class="name">{{ c.wine_name }}</span>{% endif %}
+                {%- if c.vintage %} {{ c.vintage }}{% endif %}
+              {%- elif c.barcode %}Barcode {{ c.barcode|printed_barcode }}
+              {%- else %}Label photo{% endif -%}
+            </a>
+          </td>
+          <td class="num"><strong>{{ c.quantity }}</strong></td>
+          <td class="col-location">{% if c.storage_unit %}{{ c.storage_unit.name }}{% if c.rack_number %} · {{ c.rack_number }}{% endif %}{% endif %}</td>
+          <td class="col-note muted">{{ c.note or "" }}</td>
+          <td class="col-when muted">{{ c.captured_at|local|nice_date }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">
+    <p><strong>Nothing to process.</strong></p>
+    <p class="muted">Bottles snapped with Capture on the phone, and new wines found during a stock count, wait here until they're added to the cellar.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

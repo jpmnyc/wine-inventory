@@ -10,11 +10,6 @@ def _placeholder(active: str, title: str, task: str):
     return render("placeholder.html", active=active, title=title, task=task)
 
 
-@bp.get("/inbox")
-def inbox():
-    return _placeholder("inbox", "Inbox", "10.5")
-
-
 @bp.get("/locations")
 def locations():
     return _placeholder("locations", "Locations", "10.6")

@@ -1,11 +1,14 @@
-{#- Add or edit a wine. Errors (422) or a possible duplicate (409) re-render
-    this form; the photo and helpers beside it stay put. -#}
+{#- Add or edit a wine (also the Inbox's, with `form_action` and
+    `cancel_url`). Errors (422) or a possible duplicate (409) re-render this
+    form; the photo and helpers beside it stay put. Needs
+    _wine_form_support.html on the page. -#}
 {% from "_fields.html" import field, lot_fields %}
 {% set has_country = (values.get('country') or '')|trim %}
-{% set action = url_for('pages.update_wine', wine_id=wine.id) if wine else url_for('pages.create_wine') %}
+{% set action = form_action or (url_for('pages.update_wine', wine_id=wine.id) if wine else url_for('pages.create_wine')) %}
+{% set live_hint = not wine and not capture %}{# the Inbox lists its own matches #}
 <form id="wine-form" class="form wine-form" method="post" action="{{ action }}" enctype="multipart/form-data"
       hx-post="{{ action }}" hx-encoding="multipart/form-data" hx-target="this" hx-swap="outerHTML"
-      hx-include="[form='wine-form']">
+      {%- if not capture %} hx-include="[form='wine-form']"{% endif %}>{# the photo inputs beside it #}
   {% if errors %}<p class="flash flash-error" role="alert">Check the fields marked below.</p>{% endif %}
 
   {% if similar %}
@@ -22,11 +25,11 @@
     <legend>Wine</legend>
     <div class="grid">
       {% call field("producer", "Producer", values, errors, class="wide") %} list="dl-producers" required maxlength="200"
-        {%- if not wine %} hx-get="{{ url_for('pages.similar_wines') }}" hx-trigger="change, keyup changed delay:400ms"
+        {%- if live_hint %} hx-get="{{ url_for('pages.similar_wines') }}" hx-trigger="change, keyup changed delay:400ms"
         hx-target="#similar-hint" hx-swap="innerHTML" hx-include="#f-vintage"{% endif %}{% endcall %}
       {% call field("wine_name", "Wine", values, errors, class="wide", hint="(cuvée, vineyard)") %} maxlength="200"{% endcall %}
       {% call field("vintage", "Vintage", values, errors, type="number", class="short", hint="(blank = NV)") %} min="1800" max="2200"
-        {%- if not wine %} hx-get="{{ url_for('pages.similar_wines') }}" hx-trigger="change"
+        {%- if live_hint %} hx-get="{{ url_for('pages.similar_wines') }}" hx-trigger="change"
         hx-target="#similar-hint" hx-swap="innerHTML" hx-include="#f-producer"{% endif %}{% endcall %}
       <label class="field{% if errors.wine_type %} invalid{% endif %}">
         <span>Type</span>
@@ -43,7 +46,7 @@
       {% call field("region", "Region", values, errors) %} list="dl-regions" maxlength="100"
         {%- if not has_country %} disabled placeholder="Enter the country first"{% endif %}{% endcall %}
     </div>
-    {% if not wine %}<div id="similar-hint" aria-live="polite"></div>{% endif %}
+    {% if live_hint %}<div id="similar-hint" aria-live="polite"></div>{% endif %}
 
     <div class="field{% if errors.grape %} invalid{% endif %}">
       <span>Grapes <span class="muted">(percent optional)</span></span>
@@ -80,12 +83,13 @@
   {% if not wine %}
   <fieldset>
     <legend>Bottles</legend>
+    {% if capture and capture.note %}<p class="capture-note">Note from the capture: <strong>{{ capture.note }}</strong></p>{% endif %}
     <div class="grid">{{ lot_fields(values, errors, storage_units) }}</div>
   </fieldset>
   {% endif %}
 
   <div class="form-actions">
     <button class="button primary" type="submit">{{ "Save" if wine else "Add wine" }}</button>
-    <a class="button" href="{{ url_for('pages.wine_detail', wine_id=wine.id) if wine else url_for('pages.cellar') }}">Cancel</a>
+    <a class="button" href="{{ cancel_url or (url_for('pages.wine_detail', wine_id=wine.id) if wine else url_for('pages.cellar')) }}">Cancel</a>
   </div>
 </form>

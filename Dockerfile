@@ -11,13 +11,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     BIND=0.0.0.0:8000 \
     OCR_LANGS=eng+fra+deu+ita+spa+por
 
-# tesseract + label languages for OCR; tini reaps processes and forwards signals.
+# tesseract + label languages for OCR; tini reaps processes and forwards signals;
+# tzdata so TZ (compose.yaml) gives "today" in the household's time zone.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
         tesseract-ocr \
         tesseract-ocr-fra tesseract-ocr-deu tesseract-ocr-ita \
         tesseract-ocr-spa tesseract-ocr-por \
         tini \
+        tzdata \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

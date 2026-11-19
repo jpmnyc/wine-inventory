@@ -636,11 +636,23 @@ any order once the phase's first task is complete.
   Camera barcode scanning is left to 10.8 (Capture). Add bottles opens inline
   on the wine's page or panel and re-renders the wine.
 
-### [ ] 10.5 Inbox
+### [x] 10.5 Inbox
 - `/inbox`: capture list, photo + OCR text beside the prefilled form, matches,
   add-to-existing, create, discard.
 - **Done when:** each capture shape from 9.2's tests can be processed from
   the page.
+- Settled in 10.5: the capture page reuses the Add wine form, prefilled with
+  what was typed or read (vintage: typed, else the label's guess), the
+  barcode as printed, the capture's bottles, location and rack, and the
+  capture date as the purchase date; its note sits above the bottle fields.
+  When nothing was typed, the best match's producer and country start the
+  form. A same-wine match is one click ("Add these bottles to this wine",
+  with the form's bottle fields); a barcode alone doesn't say which vintage,
+  so it's offered like another vintage: "Use its details" refills the form
+  with that wine's producer, name, type, country, region, size and grapes,
+  keeping this capture's vintage. Saving or discarding goes on to the next
+  capture (newest first). Capture dates show in local time: the container
+  now sets `TZ` (default America/New_York) and ships `tzdata`.
 
 ### [ ] 10.6 Locations and stock count
 - `/locations`: units with counts, racks, −/+ per lot, Not found yet panel,

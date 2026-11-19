@@ -43,6 +43,7 @@ services:
       - ${WINE_ROOT:?set WINE_ROOT in deploy/.env}/config/.env
     environment:
       DATA_DIR: /data
+      TZ: ${TZ:-America/New_York}     # "today" for tastings, purchases, captures
       BIND: 127.0.0.1:8000             # only Tailscale serve can reach gunicorn
       PROXY_FIX_X_FOR: "1"             # Tailscale serve is one proxy hop
       SESSION_COOKIE_SECURE: "true"

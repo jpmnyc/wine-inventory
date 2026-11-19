@@ -50,6 +50,11 @@ def nice_date(value: dt.date | None, unknown: str = "") -> str:
     return f"{value.day} {value:%b %Y}" if value else unknown
 
 
+def local(value: dt.datetime | None) -> dt.datetime | None:
+    """A stored timestamp (naive UTC) in the server's time zone (TZ)."""
+    return value.replace(tzinfo=dt.UTC).astimezone() if value else None
+
+
 def stars(rating: float | None) -> str:
     """3.5 → "★★★½". Empty when not rated."""
     if rating is None:
@@ -58,10 +63,20 @@ def stars(rating: float | None) -> str:
     return "★" * whole + ("½" if rating - whole else "") or "0★"
 
 
+def printed_barcode(gtin: str | None) -> str | None:
+    """A stored 14-digit GTIN as it's printed: UPC-A (12 digits) or EAN-13."""
+    if not gtin:
+        return None
+    core = gtin.lstrip("0")
+    return core.zfill(12) if len(core) <= 12 else core
+
+
 def init_app(app: Flask) -> None:
     app.add_template_filter(money)
     app.add_template_filter(window_years)
     app.add_template_filter(vintage)
+    app.add_template_filter(printed_barcode)
+    app.add_template_filter(local)
     app.add_template_global(photo_url)
     app.add_template_global(fold)
     app.add_template_filter(nice_date)
