@@ -20,6 +20,12 @@ def run_migrations_online() -> None:
         )
         with context.begin_transaction():
             context.run_migrations()
+        # A migration may turn foreign keys off to rebuild a parent table (0010).
+        # The pragma is ignored inside a transaction, so it can only go back on
+        # here, after the commit; this connection returns to the app's pool.
+        connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+        if connection.exec_driver_sql("PRAGMA foreign_keys").scalar() != 1:
+            raise RuntimeError("foreign keys are still off after migrating")
 
 
 if context.is_offline_mode():

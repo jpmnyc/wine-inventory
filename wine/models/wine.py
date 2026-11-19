@@ -73,7 +73,7 @@ class Wine(Base):
         nullable=False,
     )
     region: Mapped[str | None] = mapped_column(String(TEXT_MAX_LEN))
-    country: Mapped[str | None] = mapped_column(String(TEXT_MAX_LEN))
+    country: Mapped[str] = mapped_column(String(TEXT_MAX_LEN))  # required (0010)
     abv: Mapped[float | None] = mapped_column(Float)
     volume_ml: Mapped[int] = mapped_column(
         Integer, nullable=False, default=750, server_default=text("750")
@@ -114,11 +114,11 @@ class Wine(Base):
         overlaps="bottle_lot,tastings",
     )
 
-    @validates("producer")
-    def _v_producer(self, key, value):
+    @validates("producer", "country")
+    def _v_required_text(self, key, value):
         return clean_text(value, key, max_len=TEXT_MAX_LEN, required=True)
 
-    @validates("wine_name", "region", "country")
+    @validates("wine_name", "region")
     def _v_optional_text(self, key, value):
         return clean_text(value, key, max_len=TEXT_MAX_LEN)
 

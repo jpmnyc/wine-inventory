@@ -10,7 +10,9 @@ XHR = {"X-Requested-With": "XMLHttpRequest"}
 @pytest.fixture
 def setup(session):
     fridge, rack = StorageUnit(name="SubZero"), StorageUnit(name="WineEnthusiastLeft")
-    wine = Wine(producer="Ridge", wine_name="Monte Bello", wine_type="red", vintage=2016)
+    wine = Wine(
+        country="France", producer="Ridge", wine_name="Monte Bello", wine_type="red", vintage=2016
+    )
     session.add_all([fridge, rack, wine])
     session.commit()
     return {"wine": wine.id, "fridge": fridge.id, "rack": rack.id}

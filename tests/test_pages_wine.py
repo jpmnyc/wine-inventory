@@ -34,7 +34,7 @@ def ridge(session):
         drink_from_year=2024,
         drink_to_year=2035,
     )
-    other = Wine(producer="Vajra", wine_type="red")
+    other = Wine(country="France", producer="Vajra", wine_type="red")
     session.add_all([fridge, zin, wine, other])
     session.flush()
     session.add(WineVarietal(wine=wine, varietal=zin))

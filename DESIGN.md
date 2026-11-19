@@ -102,7 +102,7 @@ The catalog entry for a specific wine + vintage (not a physical bottle count).
 - `wine_name` (cuvée/label name, optional)
 - `vintage` (year, nullable = non-vintage)
 - `wine_type` (red / white / rosé / sparkling / dessert / fortified)
-- `region`, `country`
+- `country` (required), `region` (optional; a region belongs to a country)
 - `abv` (nullable)
 - `volume_ml` (default 750)
 - `drink_from_year`, `drink_to_year` (nullable)

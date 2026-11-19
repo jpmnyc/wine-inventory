@@ -12,8 +12,16 @@ XHR = {"X-Requested-With": "XMLHttpRequest"}
 
 @pytest.fixture
 def cellar(session):
-    a = Wine(producer="Ridge", wine_name="Monte Bello", wine_type="red", vintage=2016)
-    b = Wine(producer="Dauvissat", wine_name="Les Clos", wine_type="white", vintage=2019)
+    a = Wine(
+        country="France", producer="Ridge", wine_name="Monte Bello", wine_type="red", vintage=2016
+    )
+    b = Wine(
+        country="France",
+        producer="Dauvissat",
+        wine_name="Les Clos",
+        wine_type="white",
+        vintage=2019,
+    )
     session.add_all([a, b])
     session.flush()
     lot_a1 = BottleLot(wine=a, quantity=3)

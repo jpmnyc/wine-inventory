@@ -83,6 +83,9 @@ def build_wine(
     session: Session, fields: dict[str, Any], blend: Sequence[BlendItem] | None = None
 ) -> Wine:
     """A new wine added to the session but not committed (shared with Inbox processing)."""
+    for name in ("producer", "country"):  # a clear 400, not a NOT NULL failure at commit
+        if fields.get(name) is None:
+            raise ValidationError(name, "is required")
     wine = Wine()
     _apply(wine, fields)
     wine.varietals = _build_blend(session, blend or [])

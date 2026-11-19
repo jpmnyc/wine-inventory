@@ -21,8 +21,12 @@ CURRENT = f"{COUNTS}/current"
 @pytest.fixture
 def cellar(session):
     fridge, basement = StorageUnit(name="SubZero"), StorageUnit(name="Basement")
-    ridge = Wine(producer="Ridge", wine_name="Geyserville", wine_type="red", vintage=2021)
-    barolo = Wine(producer="Vajra", wine_name="Albe", wine_type="red", vintage=2019)
+    ridge = Wine(
+        country="France", producer="Ridge", wine_name="Geyserville", wine_type="red", vintage=2021
+    )
+    barolo = Wine(
+        country="France", producer="Vajra", wine_name="Albe", wine_type="red", vintage=2019
+    )
     session.add_all([fridge, basement, ridge, barolo])
     session.flush()
     r1 = BottleLot(

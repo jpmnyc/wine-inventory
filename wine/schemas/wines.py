@@ -32,6 +32,7 @@ class WineFieldsIn(RequestModel):
 class WineCreateIn(WineFieldsIn):
     producer: str
     wine_type: str
+    country: str
 
 
 class WineUpdateIn(WineFieldsIn):
@@ -78,7 +79,7 @@ class WineOut(ResponseModel):
     vintage: int | None
     wine_type: str
     region: str | None
-    country: str | None
+    country: str
     abv: float | None
     volume_ml: int
     drink_from_year: int | None
@@ -109,7 +110,7 @@ class WineListItemOut(ResponseModel):
     vintage: int | None
     wine_type: str
     region: str | None
-    country: str | None
+    country: str
     volume_ml: int
     drink_from_year: int | None
     drink_to_year: int | None

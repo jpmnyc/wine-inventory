@@ -53,7 +53,13 @@ def test_validation(api, body, field):
 
 
 def test_horizon_setting_drives_drink_status(api, session):
-    wine = Wine(producer="Jamet", wine_type="red", drink_from_year=Y - 5, drink_to_year=Y + 3)
+    wine = Wine(
+        country="France",
+        producer="Jamet",
+        wine_type="red",
+        drink_from_year=Y - 5,
+        drink_to_year=Y + 3,
+    )
     session.add(wine)
     session.flush()
     session.add(BottleLot(wine_id=wine.id, quantity=1))

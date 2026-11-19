@@ -1,5 +1,6 @@
 import sqlite3
 
+import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
@@ -72,7 +73,8 @@ def test_0007_keeps_tastings_and_constraints(app):
     conn = sqlite3.connect(db_path(app.config["DATA_DIR"]))
     conn.executescript(
         """
-        INSERT INTO wines (id, producer, wine_type, volume_ml) VALUES (1, 'Ridge', 'red', 750);
+        INSERT INTO wines (id, producer, wine_type, volume_ml, country)
+            VALUES (1, 'Ridge', 'red', 750, 'USA');
         INSERT INTO bottle_lots (id, wine_id, quantity) VALUES (1, 1, 2);
         INSERT INTO tasting_events (wine_id, bottle_lot_id, date, rating_half_stars)
             VALUES (1, 1, '2025-01-02', 8);
@@ -107,7 +109,8 @@ def test_0009_up_and_down_with_tastings_present(app):
     conn = sqlite3.connect(path)
     conn.executescript(
         """
-        INSERT INTO wines (id, producer, wine_type, volume_ml) VALUES (1, 'Ridge', 'red', 750);
+        INSERT INTO wines (id, producer, wine_type, volume_ml, country)
+            VALUES (1, 'Ridge', 'red', 750, 'USA');
         INSERT INTO bottle_lots (id, wine_id, quantity) VALUES (1, 1, 2);
         INSERT INTO tasting_events (wine_id, bottle_lot_id, date) VALUES (1, 1, '2025-01-02');
         """
@@ -134,3 +137,64 @@ def test_0009_up_and_down_with_tastings_present(app):
     assert not tables & {"counts", "count_changes", "count_racks"}
     assert not any(t.startswith("_alembic_tmp") for t in tables)
     assert tastings == [(1,)]
+
+
+def _rows(path, sql):
+    conn = sqlite3.connect(path)
+    try:
+        return conn.execute(sql).fetchall()
+    finally:
+        conn.close()
+
+
+def test_0010_rebuilds_wines_keeping_everything_that_points_at_it(app):
+    """wines is a parent table: the rebuild runs with foreign keys off, and
+    they must be back on for the app afterwards."""
+    cfg = alembic_config(app)
+    command.upgrade(cfg, "0009")
+    path = db_path(app.config["DATA_DIR"])
+    conn = sqlite3.connect(path)
+    conn.executescript(
+        """
+        INSERT INTO wines (id, producer, wine_type, volume_ml, country)
+            VALUES (1, 'Ridge', 'red', 750, 'USA');
+        INSERT INTO varietals (id, name) VALUES (1, 'Zinfandel');
+        INSERT INTO wine_varietals (wine_id, varietal_id, position) VALUES (1, 1, 0);
+        INSERT INTO bottle_lots (id, wine_id, quantity) VALUES (1, 1, 2);
+        INSERT INTO tasting_events (wine_id, bottle_lot_id, date) VALUES (1, 1, '2025-01-02');
+        """
+    )
+    conn.commit()
+    conn.close()
+
+    command.upgrade(cfg, "head")
+    ddl = _rows(path, "SELECT sql FROM sqlite_master WHERE name = 'wines'")[0][0]
+    assert "country VARCHAR(200) NOT NULL" in ddl
+    assert _rows(path, "SELECT count(*) FROM wine_varietals") == [(1,)]
+    assert _rows(path, "SELECT count(*) FROM bottle_lots") == [(1,)]
+    assert _rows(path, "SELECT count(*) FROM tasting_events") == [(1,)]
+    assert _rows(path, "PRAGMA foreign_key_check") == []
+    with app.app_context():  # the pooled connection the migration used
+        assert get_session().execute(text("PRAGMA foreign_keys")).scalar() == 1
+
+    command.downgrade(cfg, "0009")
+    ddl = _rows(path, "SELECT sql FROM sqlite_master WHERE name = 'wines'")[0][0]
+    assert "country VARCHAR(200)," in ddl
+    assert _rows(path, "SELECT count(*) FROM tasting_events") == [(1,)]
+    tables = {r[0] for r in _rows(path, "SELECT name FROM sqlite_master WHERE type='table'")}
+    assert not any(t.startswith("_alembic_tmp") for t in tables)
+    with app.app_context():
+        assert get_session().execute(text("PRAGMA foreign_keys")).scalar() == 1
+
+
+def test_0010_refuses_wines_without_a_country(app):
+    cfg = alembic_config(app)
+    command.upgrade(cfg, "0009")
+    path = db_path(app.config["DATA_DIR"])
+    conn = sqlite3.connect(path)
+    conn.execute("INSERT INTO wines (producer, wine_type, volume_ml) VALUES ('Ridge', 'red', 750)")
+    conn.commit()
+    conn.close()
+    with pytest.raises(RuntimeError, match=r"1 wine\(s\) have no country \(#1 Ridge\)"):
+        command.upgrade(cfg, "head")
+    assert _rows(path, "SELECT version_num FROM alembic_version") == [("0009",)]

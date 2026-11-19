@@ -53,17 +53,26 @@ def no_ocr(monkeypatch):
 def cellar(session):
     fridge = StorageUnit(name="SubZero")
     session.add(fridge)
-    ridge21 = Wine(producer="Ridge", wine_name="Geyserville", wine_type="red", vintage=2021)
-    ridge16 = Wine(producer="Ridge", wine_name="Monte Bello", wine_type="red", vintage=2016)
+    ridge21 = Wine(
+        country="France", producer="Ridge", wine_name="Geyserville", wine_type="red", vintage=2021
+    )
+    ridge16 = Wine(
+        country="France", producer="Ridge", wine_name="Monte Bello", wine_type="red", vintage=2016
+    )
     produttori = Wine(
+        country="France",
         producer="Produttori del Barbaresco",
         wine_name="Barbaresco",
         wine_type="red",
         vintage=2019,
         barcode="08006063000126",
     )
-    bolly = Wine(producer="Bollinger", wine_name="Special Cuvée", wine_type="sparkling")
-    ridgeview = Wine(producer="Ridgeview", wine_name="Bloomsbury", wine_type="sparkling")
+    bolly = Wine(
+        country="France", producer="Bollinger", wine_name="Special Cuvée", wine_type="sparkling"
+    )
+    ridgeview = Wine(
+        country="France", producer="Ridgeview", wine_name="Bloomsbury", wine_type="sparkling"
+    )
     session.add_all([ridge21, ridge16, produttori, bolly, ridgeview])
     session.flush()
     session.add_all(
@@ -342,7 +351,12 @@ def test_process_into_new_wine(api, session, cellar, tmp_path):
     resp = process(
         api,
         c["id"],
-        wine={"producer": "Domaine de la Pépière", "wine_name": "Clisson", "wine_type": "white"},
+        wine={
+            "producer": "Domaine de la Pépière",
+            "wine_name": "Clisson",
+            "wine_type": "white",
+            "country": "France",
+        },
         lot={"purchase_price_cents": 2900},
     )
     assert resp.status_code == 201, resp.get_json()
@@ -381,14 +395,26 @@ def test_process_keeps_existing_label_photo_and_removes_capture_photo(
     ("body", "field"),
     [
         ({}, "wine"),
-        ({"wine_id": 1, "wine": {"producer": "X", "wine_type": "red"}}, "wine"),
-        ({"wine_id": 999}, "wine_id"),
-        ({"wine": {"producer": "X", "wine_type": "orange"}}, "wine_type"),
         (
-            {"wine": {"producer": "X", "wine_type": "red"}, "lot": {"storage_unit_id": 999}},
+            {"wine_id": 1, "wine": {"producer": "X", "country": "France", "wine_type": "red"}},
+            "wine",
+        ),
+        ({"wine_id": 999}, "wine_id"),
+        ({"wine": {"producer": "X", "country": "France", "wine_type": "orange"}}, "wine_type"),
+        (
+            {
+                "wine": {"producer": "X", "country": "France", "wine_type": "red"},
+                "lot": {"storage_unit_id": 999},
+            },
             "storage_unit_id",
         ),
-        ({"wine": {"producer": "X", "wine_type": "red"}, "lot": {"quantity": 0}}, "quantity"),
+        (
+            {
+                "wine": {"producer": "X", "country": "France", "wine_type": "red"},
+                "lot": {"quantity": 0},
+            },
+            "quantity",
+        ),
     ],
 )
 def test_process_failure_changes_nothing(api, session, cellar, tmp_path, body, field):
@@ -431,3 +457,11 @@ def test_real_ocr_finds_the_wine(api, cellar):
     got = api.get(f"{CAPTURES}/{c['id']}").get_json()
     assert got["ocr"]["status"] == "done" and got["ocr"]["vintage_guess"] == 2016
     assert matches(api, c["id"]) == [("same_wine", "name", cellar["ridge16"])]
+
+
+def test_processing_into_a_new_wine_needs_a_country(api, session, cellar):
+    c = snap(api, quantity=1).get_json()
+    resp = process(api, c["id"], wine={"producer": "Nobody", "wine_type": "red"})
+    assert resp.status_code == 400
+    assert "wine.country" in resp.get_json()["error"]["details"]["fields"]
+    assert api.get(f"{CAPTURES}/{c['id']}").status_code == 200  # still in the Inbox

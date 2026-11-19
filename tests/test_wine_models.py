@@ -5,6 +5,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 
 from wine.models import Varietal, Wine, WineType, WineVarietal
+from wine.services.wines import build_wine
 from wine.validation import ValidationError
 
 
@@ -21,7 +22,7 @@ def grapes(session):
 
 
 def make_wine(**overrides) -> Wine:
-    fields = {"producer": "Château Test", "wine_type": "red", "vintage": 2018}
+    fields = {"producer": "Château Test", "wine_type": "red", "vintage": 2018, "country": "France"}
     fields.update(overrides)
     return Wine(**fields)
 
@@ -170,13 +171,14 @@ def test_varietal_in_use_cannot_be_deleted(session, grapes):
 @pytest.mark.parametrize(
     "sql",
     [
-        "INSERT INTO wines (producer, wine_type) VALUES ('  ', 'red')",
-        "INSERT INTO wines (producer, wine_type) VALUES ('X', 'orange')",
-        "INSERT INTO wines (producer, wine_type, vintage) VALUES ('X', 'red', 1700)",
-        "INSERT INTO wines (producer, wine_type, abv) VALUES ('X', 'red', 120)",
-        "INSERT INTO wines (producer, wine_type, volume_ml) VALUES ('X', 'red', 0)",
-        "INSERT INTO wines (producer, wine_type, drink_from_year, drink_to_year)"
-        " VALUES ('X', 'red', 2030, 2020)",
+        "INSERT INTO wines (producer, wine_type) VALUES ('X', 'red')",  # no country (0010)
+        "INSERT INTO wines (country, producer, wine_type) VALUES ('US', '  ', 'red')",
+        "INSERT INTO wines (country, producer, wine_type) VALUES ('US', 'X', 'orange')",
+        "INSERT INTO wines (country, producer, wine_type, vintage) VALUES ('US', 'X', 'red', 1700)",
+        "INSERT INTO wines (country, producer, wine_type, abv) VALUES ('US', 'X', 'red', 120)",
+        "INSERT INTO wines (country, producer, wine_type, volume_ml) VALUES ('US', 'X', 'red', 0)",
+        "INSERT INTO wines (country, producer, wine_type, drink_from_year, drink_to_year)"
+        " VALUES ('US', 'X', 'red', 2030, 2020)",
     ],
 )
 def test_database_constraints_hold_without_orm(session, sql):
@@ -186,8 +188,23 @@ def test_database_constraints_hold_without_orm(session, sql):
 
 
 def test_database_defaults_without_orm(session):
-    session.execute(text("INSERT INTO wines (producer, wine_type) VALUES ('X', 'white')"))
+    session.execute(
+        text("INSERT INTO wines (country, producer, wine_type) VALUES ('France', 'X', 'white')")
+    )
     session.commit()
     row = session.execute(text("SELECT volume_ml, created_at FROM wines")).one()
     assert row.volume_ml == 750
     assert row.created_at is not None
+
+
+@pytest.mark.parametrize("country", [None, "", "   "])
+def test_country_is_required(country):
+    with pytest.raises(ValidationError) as exc:
+        make_wine(country=country)
+    assert exc.value.field == "country"
+
+
+def test_build_wine_without_a_country_is_a_validation_error(session):
+    with pytest.raises(ValidationError) as exc:
+        build_wine(session, {"producer": "X", "wine_type": "red"})
+    assert exc.value.field == "country"

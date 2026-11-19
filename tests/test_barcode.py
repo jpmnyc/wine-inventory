@@ -118,6 +118,7 @@ def test_wine_in_cellar_returned_without_external_call(api, provider, session):
     session.add_all(
         [
             Wine(
+                country="France",
                 producer="Ridge",
                 wine_name="Monte Bello",
                 vintage=2015,
@@ -125,6 +126,7 @@ def test_wine_in_cellar_returned_without_external_call(api, provider, session):
                 barcode="0" + UPC_A,
             ),
             Wine(
+                country="France",
                 producer="Ridge",
                 wine_name="Monte Bello",
                 vintage=2016,

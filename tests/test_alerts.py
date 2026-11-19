@@ -30,6 +30,7 @@ def cellar(session):
     ]
     for producer, name, vintage, drink_to, qty in wines:
         w = Wine(
+            country="France",
             producer=producer,
             wine_name=name,
             vintage=vintage,

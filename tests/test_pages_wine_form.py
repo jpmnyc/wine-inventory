@@ -26,7 +26,9 @@ def app(app):
 def cellar(session):
     fridge = StorageUnit(name="SubZero")
     zin = Varietal(name="Zinfandel")
-    ridge = Wine(producer="Ridge", wine_name="Geyserville", wine_type="red", vintage=2021)
+    ridge = Wine(
+        country="France", producer="Ridge", wine_name="Geyserville", wine_type="red", vintage=2021
+    )
     session.add_all([fridge, zin, ridge, Varietal(name="Grüner Veltliner")])
     session.flush()
     session.add(BottleLot(wine=ridge, quantity=2, storage_unit=fridge, rack_number="3"))

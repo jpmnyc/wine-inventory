@@ -14,7 +14,9 @@ def setup_cellar(session, tmp_path, *, with_photo=True):
     if with_photo:
         (tmp_path / "uploads").mkdir(exist_ok=True)
         (tmp_path / "uploads" / PHOTO).write_bytes(b"jpeg")
-        w = Wine(producer="Ridge", wine_type="red", label_photo_path=f"uploads/{PHOTO}")
+        w = Wine(
+            country="France", producer="Ridge", wine_type="red", label_photo_path=f"uploads/{PHOTO}"
+        )
         session.add(w)
     session.commit()
     backup.run_backup(tmp_path, now=T0)
@@ -65,7 +67,8 @@ def test_db_reference_to_never_backed_up_photo(session, tmp_path):
     setup_cellar(session, tmp_path, with_photo=False)
     session.add(
         TastingEvent(
-            wine=Wine(producer="X", wine_type="red"), photo_path="uploads/" + "c" * 32 + ".jpg"
+            wine=Wine(country="France", producer="X", wine_type="red"),
+            photo_path="uploads/" + "c" * 32 + ".jpg",
         )
     )
     session.commit()

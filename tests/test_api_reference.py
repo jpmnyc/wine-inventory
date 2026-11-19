@@ -161,7 +161,7 @@ def test_requires_login(client, migrated_app, kind):
 
 def test_varietal_in_use_cannot_be_deleted(api, session):
     grape = api.post(url("varietals"), json={"name": "Syrah"}).get_json()
-    wine = Wine(producer="Jamet", wine_type="red")
+    wine = Wine(country="France", producer="Jamet", wine_type="red")
     wine.varietals = [WineVarietal(varietal_id=grape["id"])]
     session.add(wine)
     session.commit()
@@ -175,7 +175,7 @@ def test_varietal_in_use_cannot_be_deleted(api, session):
 
 def test_storage_unit_in_use_cannot_be_deleted(api, session):
     unit = api.post(url("storage-units"), json={"name": "SubZero"}).get_json()
-    wine = Wine(producer="Ridge", wine_type="red")
+    wine = Wine(country="France", producer="Ridge", wine_type="red")
     session.add_all(
         [
             wine,
@@ -197,7 +197,7 @@ def test_usage_counts_in_list(api, session):
     a = api.post(url("varietals"), json={"name": "Syrah"}).get_json()
     api.post(url("varietals"), json={"name": "Grenache"})
     for producer in ["One", "Two"]:
-        w = Wine(producer=producer, wine_type="red")
+        w = Wine(country="France", producer=producer, wine_type="red")
         w.varietals = [WineVarietal(varietal_id=a["id"])]
         session.add(w)
     session.commit()

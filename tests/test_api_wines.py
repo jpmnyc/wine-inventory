@@ -18,7 +18,7 @@ def grapes(session):
 
 
 def create(api, **fields):
-    body = {"producer": "Château Test", "wine_type": "red", **fields}
+    body = {"producer": "Château Test", "wine_type": "red", "country": "France", **fields}
     return api.post(WINES, json=body)
 
 
@@ -125,25 +125,39 @@ def test_detail_includes_lots_tastings_and_bottle_count(api, session):
 @pytest.mark.parametrize(
     ("body", "field"),
     [
-        ({"wine_type": "red"}, "producer"),
-        ({"producer": "X"}, "wine_type"),
-        ({"producer": "   ", "wine_type": "red"}, "producer"),
-        ({"producer": "X", "wine_type": "orange"}, "wine_type"),
-        ({"producer": "X", "wine_type": "red", "vintage": 1700}, "vintage"),
-        ({"producer": "X", "wine_type": "red", "vintage": "2016"}, "vintage"),
-        ({"producer": "X", "wine_type": "red", "vintage": True}, "vintage"),
-        ({"producer": "X", "wine_type": "red", "abv": 101}, "abv"),
-        ({"producer": "X", "wine_type": "red", "volume_ml": 0}, "volume_ml"),
-        ({"producer": "X", "wine_type": "red", "barcode": "12-34"}, "barcode"),
+        ({"wine_type": "red", "country": "France"}, "producer"),
+        ({"country": "France", "producer": "X"}, "wine_type"),
+        ({"country": "France", "producer": "   ", "wine_type": "red"}, "producer"),
+        ({"country": "France", "producer": "X", "wine_type": "orange"}, "wine_type"),
+        ({"country": "France", "producer": "X", "wine_type": "red", "vintage": 1700}, "vintage"),
+        ({"country": "France", "producer": "X", "wine_type": "red", "vintage": "2016"}, "vintage"),
+        ({"country": "France", "producer": "X", "wine_type": "red", "vintage": True}, "vintage"),
+        ({"country": "France", "producer": "X", "wine_type": "red", "abv": 101}, "abv"),
+        ({"country": "France", "producer": "X", "wine_type": "red", "volume_ml": 0}, "volume_ml"),
+        ({"country": "France", "producer": "X", "wine_type": "red", "barcode": "12-34"}, "barcode"),
         (
-            {"producer": "X", "wine_type": "red", "drink_from_year": 2030, "drink_to_year": 2020},
+            {
+                "country": "France",
+                "producer": "X",
+                "wine_type": "red",
+                "drink_from_year": 2030,
+                "drink_to_year": 2020,
+            },
             "drink_from_year",
         ),
         (
-            {"producer": "X", "wine_type": "red", "label_photo_path": "/etc/passwd"},
+            {
+                "country": "France",
+                "producer": "X",
+                "wine_type": "red",
+                "label_photo_path": "/etc/passwd",
+            },
             "label_photo_path",
         ),
-        ({"producer": "X", "wine_type": "red", "id": 5}, "id"),
+        ({"country": "France", "producer": "X", "wine_type": "red", "id": 5}, "id"),
+        ({"producer": "X", "wine_type": "red"}, "country"),
+        ({"country": "  ", "producer": "X", "wine_type": "red"}, "country"),
+        ({"country": None, "producer": "X", "wine_type": "red"}, "country"),
     ],
 )
 def test_create_validation(api, body, field):
@@ -205,7 +219,7 @@ def test_patch_changes_only_given_fields(api):
 
 def test_patch_cannot_null_required_fields(api):
     w = create(api).get_json()
-    for field in ["producer", "wine_type"]:
+    for field in ["producer", "wine_type", "country"]:
         resp = api.patch(f"{WINES}/{w['id']}", json={field: None})
         assert resp.status_code == 400
         assert field in resp.get_json()["error"]["details"]["fields"]

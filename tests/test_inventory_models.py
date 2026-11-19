@@ -12,8 +12,16 @@ from wine.validation import ValidationError
 @pytest.fixture
 def cellar(session):
     fridge = StorageUnit(name="SubZero")
-    a = Wine(producer="Ridge", wine_name="Monte Bello", wine_type="red", vintage=2016)
-    b = Wine(producer="Dauvissat", wine_name="Les Clos", wine_type="white", vintage=2019)
+    a = Wine(
+        country="France", producer="Ridge", wine_name="Monte Bello", wine_type="red", vintage=2016
+    )
+    b = Wine(
+        country="France",
+        producer="Dauvissat",
+        wine_name="Les Clos",
+        wine_type="white",
+        vintage=2019,
+    )
     lot_a = BottleLot(
         wine=a,
         quantity=6,
@@ -129,7 +137,7 @@ def test_wine_with_lots_cannot_be_deleted(session, cellar):
 
 
 def test_wine_with_only_tastings_cannot_be_deleted(session):
-    w = Wine(producer="X", wine_type="red")
+    w = Wine(country="France", producer="X", wine_type="red")
     session.add_all([w, TastingEvent(wine=w)])
     session.commit()
     session.delete(w)

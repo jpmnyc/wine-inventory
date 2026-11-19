@@ -43,7 +43,7 @@ def uploads(tmp_path):
 
 @pytest.fixture
 def ids(session):
-    wine = Wine(producer="Ridge", wine_type="red")
+    wine = Wine(country="France", producer="Ridge", wine_type="red")
     session.add(wine)
     session.flush()
     lot = BottleLot(wine_id=wine.id, quantity=2)
@@ -218,7 +218,7 @@ def test_deleting_tasting_removes_its_photo(api, ids, tmp_path):
 
 
 def test_deleting_wine_removes_its_label_photo(api, session, tmp_path):
-    wine = Wine(producer="No History", wine_type="white")
+    wine = Wine(country="France", producer="No History", wine_type="white")
     session.add(wine)
     session.commit()
     upload(api, f"/api/v1/wines/{wine.id}/label-photo", image_bytes())

@@ -19,7 +19,7 @@ end of task 7.2.
 |---|---|
 | Done | Tasks **0.1 – 8.3**, **9.1 – 9.3**, **10.1 – 10.4** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
 | Remaining | Household access (`DEPLOY.md` §11; `wine.patrickmahoney.com` redirect done); off-site Hyper Backup (skipped for now, §9); then Phase 9 (backend additions for the UI) and Phase 10 (UI) in `TASKS.md`. UI designed 2026-11-16: `DESIGN.md` "User Interface". |
-| Tests | 724 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
+| Tests | 737 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
 | Repo | Private GitHub repo `jpmnyc/wine-inventory`, branch `main`. |
 | Tags | One annotated tag per task: `task-0.1` … `task-8.3` (no `task-4.2`; see 3.2). |
 | Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings → `0007` tasting date nullable → `0008` captures → `0009` stock counts. |
@@ -232,10 +232,13 @@ timestamps ISO UTC with `Z`; state-changing requests without a JSON body send
   hint shows the same while typing. Grapes are typed by name and created on
   save if new (`varietals_by_name`, case-insensitive like the uniqueness
   rule). The last unit and rack used are kept in the session cookie.
-  Country is required on the form, and Region stays disabled until a
-  country is entered; it then suggests only regions already used with that
-  country (ignoring case and accents), none for a country not used yet.
-  (The JSON API and Inbox still allow a wine without a country.)
+  Region stays disabled until a country is entered; it then suggests only
+  regions already used with that country (ignoring case and accents), none
+  for a country not used yet.
+- **Every wine has a country** (0010): NOT NULL in the database, required by
+  the model validator, `POST /wines` and Inbox processing (`wine.country`),
+  and PATCH can't clear it. Region stays optional. The migration refuses to
+  run while any wine lacks one and lists them, rather than guessing.
 - **Pages are protected by default** like the API (10.1): signed-out page
   visits redirect to `/login?next=…` (`next` must be a path on this site);
   signed-out htmx calls get 401 + `HX-Redirect`. The login page and
@@ -400,6 +403,15 @@ Things that cost time or would have bitten in production — worth remembering.
   `ADD COLUMN` / native `DROP COLUMN` (SQLite 3.35+), and `unaccounted_qty`
   has no DB CHECK, because a column used by a CHECK can't be dropped without
   a rebuild. `test_0009_up_and_down_with_tastings_present` guards it.
+  0010 needed a real rebuild of `wines` (NOT NULL), so it follows SQLite's
+  own procedure instead: foreign keys off, rebuild, `PRAGMA
+  foreign_key_check`, and back on.
+- **`PRAGMA foreign_keys` is silently ignored inside a transaction** (0010):
+  the rebuild's row copy opens one, so switching foreign keys back on inside
+  the migration did nothing, and the migration's pooled connection went back
+  to the app with them *off* (delete-protection tests stopped raising).
+  `migrations/env.py` now turns them on after the commit and refuses to go
+  on if that didn't work; `test_0010_…` checks the app's session afterwards.
 - **SQLite batch migrations rebuild the table** (0007): Alembic copies rows and
   re-creates constraints from reflection. Checked the CHECK and composite FK
   survive both ways; `test_0007_keeps_tastings_and_constraints` guards it.

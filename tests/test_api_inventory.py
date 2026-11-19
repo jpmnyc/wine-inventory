@@ -272,7 +272,7 @@ def test_query_count_is_bounded(api, migrated_app, session):
     grape = Varietal(name="Gamay")
     session.add_all([unit, grape])
     for i in range(30):
-        w = Wine(producer=f"Producer {i:02d}", wine_type="red", vintage=1990 + i)
+        w = Wine(country="France", producer=f"Producer {i:02d}", wine_type="red", vintage=1990 + i)
         w.varietals = [WineVarietal(varietal=grape)]
         session.add(w)
         session.flush()
@@ -301,7 +301,15 @@ def test_sql_drink_status_matches_python(session):
     years = [None, 2020, 2025, 2026, 2027, 2028, 2030]
     combos = [(f, t) for f in years for t in years if f is None or t is None or f <= t]
     for i, (f, t) in enumerate(combos):
-        session.add(Wine(producer=f"W{i}", wine_type="red", drink_from_year=f, drink_to_year=t))
+        session.add(
+            Wine(
+                country="France",
+                producer=f"W{i}",
+                wine_type="red",
+                drink_from_year=f,
+                drink_to_year=t,
+            )
+        )
     session.commit()
 
     for status in DrinkStatus:

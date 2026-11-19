@@ -16,11 +16,15 @@ def cellar(session):
         StorageUnit(name="Garage"),
     )
     session.add_all([fridge, rack, empty])
-    montrose = Wine(producer="Montrose", wine_type="red", vintage=2010, drink_to_year=Y + 20)
-    jamet = Wine(producer="Jamet", wine_type="red", vintage=2015, drink_to_year=Y)
-    krug = Wine(producer="Krug", wine_type="sparkling")
-    chablis = Wine(producer="Dauvissat", wine_type="white", vintage=2012, drink_to_year=Y - 1)
-    gone = Wine(producer="Finished", wine_type="white", drink_to_year=Y - 3)
+    montrose = Wine(
+        country="France", producer="Montrose", wine_type="red", vintage=2010, drink_to_year=Y + 20
+    )
+    jamet = Wine(country="France", producer="Jamet", wine_type="red", vintage=2015, drink_to_year=Y)
+    krug = Wine(country="France", producer="Krug", wine_type="sparkling")
+    chablis = Wine(
+        country="France", producer="Dauvissat", wine_type="white", vintage=2012, drink_to_year=Y - 1
+    )
+    gone = Wine(country="France", producer="Finished", wine_type="white", drink_to_year=Y - 3)
     session.add_all([montrose, jamet, krug, chablis, gone])
     session.flush()
     session.add_all(
@@ -85,7 +89,9 @@ def test_drink_window_alerts_only_in_stock(api, cellar):
 
 def test_alerts_capped_at_ten_with_total(api, session, cellar):
     for i in range(12):
-        w = Wine(producer=f"Soon {i:02d}", wine_type="red", drink_to_year=Y + (i % 2))
+        w = Wine(
+            country="France", producer=f"Soon {i:02d}", wine_type="red", drink_to_year=Y + (i % 2)
+        )
         session.add(w)
         session.flush()
         session.add(BottleLot(wine=w, quantity=1))
@@ -117,7 +123,7 @@ def test_recent_tastings_put_undated_last(api, session, cellar):
 
 
 def test_recent_lots_newest_first_and_capped(api, session, cellar):
-    w = Wine(producer="Bulk", wine_type="red")
+    w = Wine(country="France", producer="Bulk", wine_type="red")
     session.add(w)
     session.flush()
     for _ in range(12):
