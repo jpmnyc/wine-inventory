@@ -132,7 +132,7 @@ wine/
                    maintenance commands, runnable without Flask
   maintenance_page.py  stdlib-only 503 server used when the startup check fails
 Dockerfile, docker/entrypoint.sh, requirements.txt   the image (8.1)
-deploy/            compose.yaml + Tailscale serve config (8.2)
+deploy/            compose.yaml + Tailscale serve config (8.2), deploy.sh
 ```
 
 Layering rule: **services never import Flask**, so the later Jinja pages, the
@@ -493,8 +493,10 @@ Things that cost time or would have bitten in production — worth remembering.
   `TS_AUTH_ONCE=true`. The NAS itself doesn't join the tailnet (no Synology
   Tailscale package needed) — only the sidecar, which exposes just HTTPS 443 —
   so DSM stays off the tailnet and no ACL work is required for that.
-- **8.3 runbook: `DEPLOY.md`.** Code goes to the NAS with `git archive | ssh …
-  tar -x` (committed files only, no secrets); image built on the NAS with
+- **8.3 runbook: `DEPLOY.md`.** `app/` on the NAS is a git clone pulled with a
+  read-only GitHub deploy key (was `git archive | ssh … tar -x` until
+  2026-11-19); updates are `deploy/deploy.sh` (pull, backup, rebuild, wait
+  for healthy), run as `patrick`, not root; image built on the NAS with
   `docker compose up -d --build`; password hash generated on the Mac;
   scheduled tasks call `docker exec wine-inventory-app-1 …`.
 - **DSM Task Scheduler (root)**:

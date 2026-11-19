@@ -79,17 +79,42 @@ sudo chmod 700 config                            # secrets live here
 
 `tailscale/` stays owned by root (the Tailscale container runs as root).
 
-## 4. Copy the code to the NAS
+## 4. Put the code on the NAS
 
-From the Mac, in the repo. `git archive` sends exactly the committed files —
-no `.venv`, local data or secrets:
+`app/` is a git clone of the repo, pulled over SSH with a read-only deploy
+key. Run all of this **as yourself** (`patrick`), not root or `sudo`: the key
+and SSH config must be in your home folder, and `app/` belongs to you.
+(If `~/.ssh` can't be created: Control Panel → User & Group → Advanced →
+Enable user home service.)
 
 ```sh
-git archive --format=tar main | ssh patrick@nas.local 'tar -x -C /volume1/WineInventory/app'
-ssh patrick@nas.local 'ls /volume1/WineInventory/app'      # Dockerfile, deploy/, wine/, ...
+ssh patrick@nas.local
+ssh-keygen -t ed25519 -f ~/.ssh/github_wine -N ''
+cat ~/.ssh/github_wine.pub
 ```
 
-Use a tag instead of `main` to deploy a specific version (e.g. `task-8.2`).
+Add that line on GitHub: **jpmnyc/wine-inventory → Settings → Deploy keys →
+Add deploy key** (leave write access off). Then:
+
+```sh
+cat >> ~/.ssh/config <<'END'
+Host github.com
+  IdentityFile ~/.ssh/github_wine
+  IdentitiesOnly yes
+END
+chmod 600 ~/.ssh/config
+ssh -T git@github.com          # answer "yes"; it greets you by repo name
+
+cd /volume1/WineInventory/app
+git init -b main
+git remote add origin git@github.com:jpmnyc/wine-inventory.git
+git fetch origin
+git reset --hard origin/main
+git branch -u origin/main
+```
+
+`init` + `reset` instead of `clone` because `app/` already exists (and holds
+`deploy/.env`, which git ignores). Git comes from DSM's Git Server package.
 
 ## 5. App settings: `config/.env`
 
@@ -292,18 +317,16 @@ tailnet the redirect still happens, but the target won't load — as intended.
 
 ## 12. Routine operations
 
-**Update to a new version** (Mac → NAS):
+**Update to a new version** — push from the Mac, then on the NAS, as
+yourself (not root; the script uses `sudo` only for docker):
 
 ```sh
-git archive --format=tar main | ssh patrick@nas.local 'tar -x -C /volume1/WineInventory/app'
-ssh patrick@nas.local
-cd /volume1/WineInventory/app/deploy
-sudo docker exec wine-inventory-app-1 python -m wine.backup      # fresh backup first
-sudo docker compose up -d --build                                 # migrations run on start
+/volume1/WineInventory/app/deploy/deploy.sh
 ```
 
-Files deleted from the repo aren't removed by `tar -x`; that's harmless, or
-clear `app/` (keeping `app/deploy/.env`) before copying.
+It pulls `main` (fast-forward only), takes a fresh backup if the app is
+running, rebuilds and restarts (migrations run on start), and waits for the
+container's health check — printing the last 50 log lines if it fails.
 
 **Update Tailscale:** `sudo docker compose pull tailscale && sudo docker compose up -d`.
 
@@ -313,8 +336,9 @@ clear `app/` (keeping `app/deploy/.env`) before copying.
 **Download a backup by hand:** `GET /api/v1/backup/download` (logged in) —
 a zip laid out like `data/`.
 
-**Roll back a release:** copy an older tag (`git archive task-8.1 | …`) and
-rebuild. If that version has an older database schema, also restore the
+**Roll back a release:** in `app/`, `git checkout task-8.1`, then in
+`deploy/`, `sudo docker compose up -d --build` (`git checkout main` before
+the next `deploy.sh`). If that version has an older database schema, also restore the
 backup taken before the upgrade (below) — migrations only run forward on
 start.
 
