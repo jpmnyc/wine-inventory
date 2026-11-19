@@ -13,7 +13,7 @@ from flask import current_app, flash, request, url_for
 from sqlalchemy import select
 from werkzeug.datastructures import MultiDict
 
-from wine.db import get_session
+from wine.db import fold, get_session
 from wine.errors import APIError
 from wine.models import Capture
 from wine.pages import bp
@@ -54,10 +54,14 @@ def _capture_values(capture: Capture, like=None, best=None) -> MultiDict:
     for name in ("producer", "wine_name"):
         if getattr(capture, name) and not values.get(name):
             values[name] = getattr(capture, name)
-    if best is not None and not values.get("producer"):
-        # Read off the label, not typed: the matched wine's producer (and its
-        # country) are the likely start even if this turns out to be a new wine.
-        values["producer"], values["country"] = best.producer, best.country
+    if best is not None:
+        # The best match's producer is the likely start even if this turns out
+        # to be a new wine (nothing typed: it was read off the label), and a
+        # producer's wines share its country.
+        if not values.get("producer"):
+            values["producer"] = best.producer
+        if not values.get("country") and fold(values["producer"]) == fold(best.producer):
+            values["country"] = best.country
     vintage = capture.vintage if capture.vintage is not None else capture.vintage_guess
     values["vintage"] = "" if vintage is None else str(vintage)
     values["barcode"] = printed_barcode(capture.barcode) or ""

@@ -406,3 +406,15 @@ def test_capture_dates_are_local(api, session, cellar, new_york):
     assert "18 Nov 2026" in text(api.get("/inbox"))
     body = text(api.get(f"/inbox/{cid}"))
     assert "<dd>18 Nov 2026</dd>" in body and 'value="2026-11-18"' in body
+
+
+def test_typed_producer_gets_the_matched_wines_country(api, cellar, ocr):
+    cid = typed(api, producer="ridge", vintage=2019)  # Ridge wines match, other vintages
+    body = text(api.get(f"/inbox/{cid}"))
+    assert 'name="producer" id="f-producer" value="ridge"' in body  # as typed
+    assert 'name="country" id="f-country" value="USA"' in body
+
+
+def test_no_match_no_country(api, cellar, ocr):
+    body = text(api.get(f"/inbox/{typed(api, producer='Wiemer')}"))
+    assert 'name="country" id="f-country" value=""' in body

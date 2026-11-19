@@ -645,8 +645,8 @@ any order once the phase's first task is complete.
   what was typed or read (vintage: typed, else the label's guess), the
   barcode as printed, the capture's bottles, location and rack, and the
   capture date as the purchase date; its note sits above the bottle fields.
-  When nothing was typed, the best match's producer and country start the
-  form. A same-wine match is one click ("Add these bottles to this wine",
+  When nothing was typed, the best match's producer starts the form; its
+  country comes along whenever the producer is that wine's (typed or not). A same-wine match is one click ("Add these bottles to this wine",
   with the form's bottle fields); a barcode alone doesn't say which vintage,
   so it's offered like another vintage: "Use its details" refills the form
   with that wine's producer, name, type, country, region, size and grapes,
