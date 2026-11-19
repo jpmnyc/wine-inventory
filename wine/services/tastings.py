@@ -153,3 +153,21 @@ def delete_tasting(
     if lot is not None:
         session.refresh(lot)
     return lot
+
+
+def recently_opened(session: Session, limit: int = 5) -> list[int]:
+    """The wines bottles were last opened from (tastings that took a bottle),
+    newest first, each once."""
+    rows = session.execute(
+        select(TastingEvent.wine_id)
+        .where(TastingEvent.bottle_lot_id.is_not(None))
+        .order_by(TastingEvent.date.desc().nulls_last(), TastingEvent.id.desc())
+        .limit(limit * 10)
+    ).scalars()
+    seen: list[int] = []
+    for wine_id in rows:
+        if wine_id not in seen:
+            seen.append(wine_id)
+        if len(seen) == limit:
+            break
+    return seen

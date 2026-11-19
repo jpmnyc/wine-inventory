@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page phone-home">
+  <h1>Cellar</h1>
+  <form class="phone-search" role="search" method="get" action="{{ url_for('pages.home') }}"
+        hx-get="{{ url_for('pages.home') }}" hx-target="#phone-results" hx-swap="outerHTML"
+        hx-push-url="true" hx-trigger="input changed delay:250ms from:#pq, search from:#pq, submit">
+    <input id="pq" name="q" type="search" value="{{ q }}" autocomplete="off" autocorrect="off"
+           placeholder="Search the cellar" aria-label="Search the cellar" enterkeyhint="search">
+  </form>
+  {% include "_phone_results.html" %}
+</section>
+{% endblock %}

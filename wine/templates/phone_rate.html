@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page phone-rate">
+  <div class="phone-check" aria-hidden="true">✓</div>
+  <h1>Opened {{ label }}</h1>
+  {% if lot %}
+  <p class="muted">{% if lot.quantity %}{{ lot.quantity }} left in {{ where }}.{% else %}That was the last one in {{ where }}.{% endif %}</p>
+  {% endif %}
+  <form class="phone-rate-form" hx-put="{{ url_for('pages.phone_done', tasting_id=tasting.id) }}">
+    <fieldset class="rate">
+      <legend class="visually-hidden">Rating</legend>
+      {#- Ten half stars, laid out right to left so "checked and everything after
+          it" (~) is the stars to its left: CSS fills them, no script. -#}
+      <span class="rate-stars">
+        {% for half in range(10, 0, -1) %}
+        {% set r = half / 2 %}
+        <input type="radio" id="rate-{{ half }}" name="rating" value="{{ r }}"{% if tasting.rating == r %} checked{% endif %}>
+        <label for="rate-{{ half }}" class="{{ 'right' if half % 2 == 0 else 'left' }}"
+               title="{{ '%g'|format(r) }} {{ 'star' if r == 1 else 'stars' }}"><span>★</span></label>
+        {% endfor %}
+      </span>
+      <input type="radio" id="rate-none" name="rating" value=""{% if tasting.rating is none %} checked{% endif %}>
+      <label for="rate-none" class="rate-none">Clear rating</label>
+    </fieldset>
+    <label class="field"><span class="visually-hidden">Note</span>
+      <textarea name="notes" rows="3" placeholder="Note (optional)">{{ tasting.notes or "" }}</textarea></label>
+    <button class="button primary big" type="submit">Done</button>
+  </form>
+  <button class="link-button phone-undo" type="button"
+          hx-delete="{{ url_for('pages.phone_undo', tasting_id=tasting.id) }}">Undo, I didn't open it</button>
+</section>
+{% endblock %}

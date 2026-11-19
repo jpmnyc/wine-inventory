@@ -23,6 +23,7 @@ from wine.db import get_session
 from wine.models import WineType
 from wine.pages import bp
 from wine.pages.common import render
+from wine.pages.phone import is_phone, phone_home
 from wine.schemas.queries import SORT_VALUES
 from wine.services.captures import inbox_bottles
 from wine.services.drink_window import DrinkStatus
@@ -207,6 +208,13 @@ def _cellar_page(*, path: str, title: str, active: str, default_windows: tuple[s
 
 
 @bp.get("/")
+def home():
+    """The Cellar; on a phone, Opened one's search (wine/pages/phone.py)."""
+    if is_phone():
+        return phone_home()
+    return cellar()
+
+
 @bp.get("/wines")
 def cellar():
     return _cellar_page(path="/wines", title="Cellar", active="cellar", default_windows=())

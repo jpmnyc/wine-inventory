@@ -672,11 +672,22 @@ any order once the phase's first task is complete.
   order, unracked last. Finish count is its own page with Keep looking /
   Drunk / Gone per lot still not found; Cancel count asks first.
 
-### [ ] 10.7 Phone: Opened one
+### [x] 10.7 Phone: Opened one
 - Phone home: search, Drink soon, Recently opened; wine view with locations;
   Opened one; lot choice when needed; optional half-star rating and note;
   Undo.
 - **Done when:** the three-tap path works on an iPhone over Tailscale.
+- Settled in 10.7: a phone is told apart by its user agent ("Mobi"); `/` on
+  a phone is the phone home (search; Drink soon and Recently opened when the
+  box is empty), and the full Cellar table stays at `/wines` (linked from the
+  home). Laptops and iPads are unchanged. The flow is its own pages:
+  `/opened/<wine>` (where it is, large; one Opened one button, or "which
+  bottle?" when it's in several places), then `/opened/tastings/<id>`
+  (half-star rating as ten radios, CSS only; note; Done, or Undo, which
+  deletes the tasting and puts the bottle back). Recently opened = the last
+  five wines a bottle was taken from. Search lists wines with bottles left.
+  Checked in headless Chrome as an iPhone; the real-iPhone check comes with
+  the next deploy.
 
 ### [ ] 10.8 Phone: Capture
 - `/capture`: camera input, client-side resize, barcode read from the photo

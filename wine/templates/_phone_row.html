@@ -1,0 +1,13 @@
+{#- One wine in the phone's lists; tapping it goes to where it is. Needs `w`
+    (a search_wines item). -#}
+<a class="phone-row" href="{{ url_for('pages.phone_wine', wine_id=w.id) }}">
+  <span class="dot t-{{ w.wine_type }}"></span>
+  <span class="phone-row-main">
+    <span class="phone-row-title"><strong>{{ w.producer }}</strong>{% if w.wine_name %} {{ w.wine_name }}{% endif %} {{ w.vintage|vintage }}</span>
+    <span class="muted small">
+      {%- if w.locations|length == 1 %}{% set loc = w.locations[0] %}{{ loc.storage_unit.name if loc.storage_unit else "No location" }}{% if loc.rack_number %} · rack {{ loc.rack_number }}{% endif %}
+      {%- elif w.locations %}{{ w.locations|length }} places
+      {%- else %}None left{% endif %}</span>
+  </span>
+  <span class="phone-row-n">{{ w.bottles_on_hand }}</span>
+</a>

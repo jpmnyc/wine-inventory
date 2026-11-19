@@ -90,6 +90,6 @@
 
   <div class="form-actions">
     <button class="button primary" type="submit">{{ "Save" if wine else "Add wine" }}</button>
-    <a class="button" href="{{ cancel_url or (url_for('pages.wine_detail', wine_id=wine.id) if wine else url_for('pages.cellar')) }}">Cancel</a>
+    <a class="button" href="{{ cancel_url or (url_for('pages.wine_detail', wine_id=wine.id) if wine else url_for('pages.home')) }}">Cancel</a>
   </div>
 </form>

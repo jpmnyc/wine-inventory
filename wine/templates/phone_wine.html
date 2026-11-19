@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page phone-wine">
+  <p class="back"><a href="{{ url_for('pages.home') }}">‹ Cellar</a></p>
+  <p class="muted kind"><span class="dot t-{{ wine.wine_type }}"></span> {{ wine.wine_type|type_label }}
+    {%- for part in [wine.region, wine.country] if part %} · {{ part }}{% endfor %}</p>
+  <h1><span class="producer">{{ wine.producer }}</span>{% if wine.wine_name %} {{ wine.wine_name }}{% endif %} {{ wine.vintage|vintage }}</h1>
+  <p><span class="pill p-{{ wine.drink_status }}">{{ wine.drink_status|window_label }}</span>
+    <span class="muted">{{ wine.drink_from_year|window_years(wine.drink_to_year) }}</span></p>
+
+  {% if choosing %}
+  <h2 class="phone-section">Which bottle did you open?</h2>
+  <div class="phone-where">
+    {% for lot in lots %}
+    <button class="phone-loc" type="button" hx-post="{{ url_for('pages.phone_opened', wine_id=wine.id, lot_id=lot.id) }}">
+      <span><span class="unit">{{ lot.storage_unit.name if lot.storage_unit else "No location" }}</span>
+        {%- if lot.rack_number %}<span class="where-rack">Rack {{ lot.rack_number }}</span>{% endif %}</span>
+      <span class="n">{{ lot.quantity }} left</span>
+    </button>
+    {% endfor %}
+  </div>
+  <a class="button big" href="{{ url_for('pages.phone_wine', wine_id=wine.id) }}">Cancel</a>
+  {% else %}
+  <div class="phone-where">
+    {% for lot in lots %}
+    <div class="phone-loc">
+      <span><span class="unit">{{ lot.storage_unit.name if lot.storage_unit else "No location" }}</span>
+        {%- if lot.rack_number %}<span class="where-rack">Rack {{ lot.rack_number }}</span>{% endif %}</span>
+      <span class="n">{{ lot.quantity }}</span>
+    </div>
+    {% else %}
+    <p class="muted">No bottles left.</p>
+    {% endfor %}
+  </div>
+  {% if lots|length == 1 %}
+  <button class="button primary big" type="button"
+          hx-post="{{ url_for('pages.phone_opened', wine_id=wine.id, lot_id=lots[0].id) }}">Opened one</button>
+  {% elif lots %}
+  <a class="button primary big" href="{{ url_for('pages.phone_wine', wine_id=wine.id, which=1) }}">Opened one</a>
+  {% endif %}
+  {% if last %}
+  <h2 class="phone-section">Last tasted</h2>
+  <p class="phone-last">
+    <span>{{ last.date|nice_date("Date unknown") }}</span>
+    {% if last.rating is not none %}<span class="stars" title="{{ last.rating }} of 5">{{ last.rating|stars }}</span>{% endif %}
+    {% if last.notes %}<span class="tasting-notes">{{ last.notes }}</span>{% endif %}
+  </p>
+  {% endif %}
+  <p class="muted small phone-more"><a href="{{ url_for('pages.wine_detail', wine_id=wine.id) }}">All details, tastings and editing</a></p>
+  {% endif %}
+</section>
+{% endblock %}

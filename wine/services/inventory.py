@@ -196,6 +196,20 @@ def search_wines(
     return [_item(wine, bottles, value, today, soon_years) for wine, bottles, value in rows], total
 
 
+def wine_items(
+    session: Session, wine_ids: Sequence[int], *, today: date, soon_years: int = DEFAULT_SOON_YEARS
+) -> list[dict[str, Any]]:
+    """These wines as search_wines() lists them, in the order given."""
+    rows = session.execute(
+        select(Wine, _bottles, _value)
+        .outerjoin(_stock, _stock.c.wine_id == Wine.id)
+        .where(Wine.id.in_(wine_ids))
+        .options(selectinload(Wine.varietals), selectinload(Wine.lots))
+    ).all()
+    items = {w.id: _item(w, bottles, value, today, soon_years) for w, bottles, value in rows}
+    return [items[i] for i in wine_ids if i in items]
+
+
 def totals(
     session: Session, filters: WineFilters, *, today: date, soon_years: int = DEFAULT_SOON_YEARS
 ) -> dict[str, int]:

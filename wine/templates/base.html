@@ -22,10 +22,10 @@
 <body hx-headers='{"X-Requested-With": "XMLHttpRequest"}'>
   {% if authenticated %}
   <header class="topbar">
-    <a class="brand" href="{{ url_for('pages.cellar') }}">CruControl</a>
+    <a class="brand" href="{{ url_for('pages.home') }}">CruControl</a>
     <nav class="tabs" aria-label="Main">
       {% for key, endpoint, label in [
-          ("cellar", "pages.cellar", "Cellar"),
+          ("cellar", "pages.home", "Cellar"),
           ("drink-soon", "pages.drink_soon", "Drink soon"),
           ("inbox", "pages.inbox", "Inbox"),
           ("locations", "pages.locations", "Locations"),
@@ -56,7 +56,7 @@
   {% if authenticated %}
   <nav class="bottombar" aria-label="Main">
     {% for key, endpoint, label in [
-        ("cellar", "pages.cellar", "Cellar"),
+        ("cellar", "pages.home", "Cellar"),
         ("capture", "pages.capture", "Capture"),
         ("inbox", "pages.inbox", "Inbox"),
         ("more", "pages.more", "More"),

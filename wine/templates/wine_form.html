@@ -4,7 +4,7 @@
 <section class="page wine-form-page">
   <p class="back">
     {% if wine %}<a href="{{ url_for('pages.wine_detail', wine_id=wine.id) }}">← {{ wine.producer }}</a>
-    {% else %}<a href="{{ url_for('pages.cellar') }}">← Cellar</a>{% endif %}
+    {% else %}<a href="{{ url_for('pages.home') }}">← Cellar</a>{% endif %}
   </p>
   <h1>{{ title }}</h1>
   <div class="form-layout">

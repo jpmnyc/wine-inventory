@@ -1,0 +1,20 @@
+{#- Under the phone's search box: matches, or Drink soon and Recently opened. -#}
+<div id="phone-results">
+  {% if q %}
+  {% if results %}
+  <h2 class="phone-section">{{ found }} found{% if found > results|length %}, first {{ results|length }}{% endif %}</h2>
+  {% for w in results %}{% include "_phone_row.html" %}{% endfor %}
+  {% else %}
+  <p class="muted phone-empty">Nothing in the cellar matches “{{ q }}”.</p>
+  {% endif %}
+  {% else %}
+  <h2 class="phone-section">Drink soon</h2>
+  {% for w in drink_soon %}{% include "_phone_row.html" %}
+  {% else %}<p class="muted small">Nothing is near the end of its window.</p>{% endfor %}
+  {% if recent %}
+  <h2 class="phone-section">Recently opened</h2>
+  {% for w in recent %}{% include "_phone_row.html" %}{% endfor %}
+  {% endif %}
+  <p class="muted small phone-more"><a href="{{ url_for('pages.cellar') }}">The whole cellar, as a table</a></p>
+  {% endif %}
+</div>
