@@ -1,0 +1,15 @@
+{#- Existing wines that may be the one being added, each with "add the bottles
+    to this one" (sends this form's bottle fields to that wine). -#}
+<ul class="similar-list">
+  {% for w in similar %}
+  <li>
+    <a href="{{ url_for('pages.wine_detail', wine_id=w.id) }}" target="_blank" rel="noopener">
+      <strong>{{ w.producer }}</strong>{% if w.wine_name %} {{ w.wine_name }}{% endif %} {{ w.vintage|vintage }}</a>
+    <span class="muted">· {{ w.lots|sum(attribute="quantity") }} on hand</span>
+    <button type="button" class="link-button strong"
+            hx-post="{{ url_for('pages.create_lot', wine_id=w.id) }}" hx-target="#flash" hx-swap="innerHTML"
+            hx-include="#wine-form [name=quantity], #wine-form [name=price], #wine-form [name=purchase_date], #wine-form [name=purchase_source], #wine-form [name=storage_unit_id], #wine-form [name=rack_number]"
+            hx-vals='{"from_add_form": "1"}'>Add the bottles to this wine</button>
+  </li>
+  {% endfor %}
+</ul>

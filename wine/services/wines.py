@@ -12,6 +12,7 @@ from wine.exceptions import ConflictError, NotFoundError
 from wine.models import BottleLot, TastingEvent, Varietal, Wine, WineVarietal
 from wine.services.drink_window import DEFAULT_SOON_YEARS, drink_status
 from wine.services.photos import delete_photo_file, photo_url
+from wine.services.search import equals_folded
 from wine.validation import ValidationError
 
 # Fields a client may set directly. Photos (task 5.1) have their own endpoints.
@@ -152,6 +153,36 @@ def wine_detail(wine: Wine, today: date, soon_years: int = DEFAULT_SOON_YEARS) -
         tastings=[tasting_detail(t) for t in wine.tastings],
     )
     return data
+
+
+def find_similar(
+    session: Session, producer: str, vintage: int | None, exclude_id: int | None = None
+) -> list[Wine]:
+    """Wines that may be the one being added: same producer (ignoring case and
+    accents) and same vintage (NV matches NV)."""
+    stmt = select(Wine).where(equals_folded(Wine.producer, producer))
+    stmt = stmt.where(Wine.vintage.is_(None) if vintage is None else Wine.vintage == vintage)
+    if exclude_id is not None:
+        stmt = stmt.where(Wine.id != exclude_id)
+    return list(session.scalars(stmt.order_by(Wine.wine_name, Wine.id)))
+
+
+def form_suggestions(session: Session) -> dict[str, list[str]]:
+    """Values already used, offered as you type so spellings stay consistent."""
+
+    def used(column) -> list[str]:
+        rows = session.scalars(
+            select(column).where(column.is_not(None)).distinct().order_by(column.collate("NOCASE"))
+        )
+        return list(rows)
+
+    return {
+        "producers": used(Wine.producer),
+        "countries": used(Wine.country),
+        "regions": used(Wine.region),
+        "sources": used(BottleLot.purchase_source),
+        "varietals": used(Varietal.name),
+    }
 
 
 def tasting_detail(t: TastingEvent) -> dict[str, Any]:

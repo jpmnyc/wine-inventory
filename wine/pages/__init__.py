@@ -20,7 +20,14 @@ bp = Blueprint("pages", __name__)
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 # The views register themselves on `bp`.
-from wine.pages import account, cellar, display, placeholders, wine  # noqa: E402, F401
+from wine.pages import (  # noqa: E402, F401
+    account,
+    cellar,
+    display,
+    placeholders,
+    wine,
+    wine_form,
+)
 
 # --- shared template context -----------------------------------------------------------
 

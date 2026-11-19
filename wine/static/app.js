@@ -159,3 +159,13 @@ document.addEventListener("keydown", (event) => {
 document.addEventListener("htmx:beforeRequest", (event) => {
   if (event.detail.target?.id === "results" && event.detail.elt.id !== "results") closePanel();
 });
+
+// Cancel on an inline form (Add bottles in a wine's page or panel): put the
+// button back. On its own page, go back to the wine.
+document.addEventListener("click", (event) => {
+  const cancel = event.target.closest?.("[data-cancel-form]");
+  if (!cancel) return;
+  const slot = cancel.closest("#add-bottles");
+  if (slot) slot.replaceChildren();
+  else history.back();
+});

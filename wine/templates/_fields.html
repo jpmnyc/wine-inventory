@@ -1,0 +1,33 @@
+{#- Form fields that show their value (kept after an error) and their error. #}
+{% macro field(name, label, values, errors, type="text", class="", hint="", form=None) -%}
+<label class="field{% if errors.get(name) %} invalid{% endif %} {{ class }}">
+  <span>{{ label }}{% if hint %} <span class="muted">{{ hint }}</span>{% endif %}</span>
+  <input type="{{ type }}" name="{{ name }}" id="f-{{ name }}" value="{{ values.get(name, '') }}"
+         {%- if form %} form="{{ form }}"{% endif %}
+         {%- if errors.get(name) %} aria-invalid="true" aria-describedby="e-{{ name }}"{% endif %}
+         {{- caller() if caller else "" }}>
+  {% if errors.get(name) %}<small class="error" id="e-{{ name }}">{{ errors[name] }}</small>{% endif %}
+</label>
+{%- endmacro %}
+
+{% macro unit_select(values, errors, storage_units) -%}
+<label class="field{% if errors.get('storage_unit_id') %} invalid{% endif %}">
+  <span>Location</span>
+  <select name="storage_unit_id" id="f-storage_unit_id">
+    <option value="">No location</option>
+    {% for u in storage_units %}
+    <option value="{{ u.id }}"{% if values.get('storage_unit_id') == u.id|string %} selected{% endif %}>{{ u.name }}</option>
+    {% endfor %}
+  </select>
+  {% if errors.get('storage_unit_id') %}<small class="error" id="e-storage_unit_id">{{ errors.storage_unit_id }}</small>{% endif %}
+</label>
+{%- endmacro %}
+
+{% macro lot_fields(values, errors, storage_units) -%}
+{% call field("quantity", "Bottles", values, errors, type="number", class="short") %} min="1" max="9999" required{% endcall %}
+{{ unit_select(values, errors, storage_units) }}
+{% call field("rack_number", "Rack", values, errors, class="short") %} maxlength="50"{% endcall %}
+{% call field("price", "Price per bottle", values, errors, class="short") %} inputmode="decimal" placeholder="$"{% endcall %}
+{% call field("purchase_date", "Bought", values, errors, type="date") %}{% endcall %}
+{% call field("purchase_source", "From", values, errors) %} list="dl-sources" maxlength="200"{% endcall %}
+{%- endmacro %}

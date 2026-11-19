@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page narrow">
+  <p class="back"><a href="{{ url_for('pages.wine_detail', wine_id=wine.id) }}">← {{ wine.producer }}</a></p>
+  <h1>Add bottles</h1>
+  <p class="muted">{{ wine.producer }}{% if wine.wine_name %} {{ wine.wine_name }}{% endif %} {{ wine.vintage|vintage }}</p>
+  {% include "_lot_form.html" %}
+</section>
+{% endblock %}

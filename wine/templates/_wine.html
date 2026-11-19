@@ -69,7 +69,10 @@
     {% else %}
     <p class="muted">No bottles left.</p>
     {% endif %}
+    <div id="add-bottles"></div>
     <p class="actions">
+      <button class="button" hx-get="{{ url_for('pages.add_bottles', wine_id=wine.id) }}"
+              hx-target="#add-bottles" hx-swap="innerHTML">Add bottles</button>
       <a class="button" href="{{ url_for('pages.edit_wine', wine_id=wine.id) }}">Edit wine</a>
     </p>
   </section>

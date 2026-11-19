@@ -1,0 +1,7 @@
+{#- Live hint under producer and vintage on the Add form. -#}
+{% if similar %}
+<div class="similar notice">
+  <p><strong>Already in the cellar:</strong></p>
+  {% include "_similar_list.html" %}
+</div>
+{% endif %}

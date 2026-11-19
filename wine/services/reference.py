@@ -153,3 +153,22 @@ def delete_named(session: Session, kind: NamedKind, id_: int) -> None:
         # Something started using it between the check and the delete.
         session.rollback()
         raise ConflictError(f"{obj.name!r} is in use and can't be deleted.") from None
+
+
+def varietals_by_name(session: Session, names: list[str]) -> list[Varietal]:
+    """The grapes with these names, in order, adding (not committing) unknown ones.
+
+    Matching ignores case like the uniqueness rule above, so "grüner veltliner"
+    picks up the existing "Grüner Veltliner" instead of making a second one.
+    """
+    known = {v.name.casefold(): v for v in session.scalars(select(Varietal))}
+    result = []
+    for raw in names:
+        name = normalize_name(raw)
+        varietal = known.get(name.casefold())
+        if varietal is None:
+            varietal = known[name.casefold()] = Varietal(name=name)
+            session.add(varietal)
+        result.append(varietal)
+    session.flush()  # new ones get ids for the blend
+    return result

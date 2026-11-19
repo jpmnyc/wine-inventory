@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block scripts %}<script src="{{ static_url('wine_form.js') }}" type="module"></script>{% endblock %}
+{% block content %}
+<section class="page wine-form-page">
+  <p class="back">
+    {% if wine %}<a href="{{ url_for('pages.wine_detail', wine_id=wine.id) }}">← {{ wine.producer }}</a>
+    {% else %}<a href="{{ url_for('pages.cellar') }}">← Cellar</a>{% endif %}
+  </p>
+  <h1>{{ title }}</h1>
+  <div class="form-layout">
+    {% include "_wine_form.html" %}
+
+    {#- Outside the form, so re-rendering it after an error keeps the photo,
+        OCR text and barcode result. The file input still belongs to the form. -#}
+    <aside class="helpers">
+      <section class="helper" id="photo-helper">
+        <h2>Label photo</h2>
+        {% if wine and wine.label_photo_path %}
+        <img id="current-photo" class="label-photo" src="{{ photo_url(wine.label_photo_path) }}" alt="Current label photo">
+        {% endif %}
+        <img id="photo-preview" class="label-photo" alt="New label photo" hidden>
+        {% if wine and wine.label_photo_path %}
+        <p class="muted small" id="current-photo-note">This wine has a label photo. Choosing a new one replaces it.</p>
+        <label class="check"><input type="checkbox" name="remove_photo" value="1" form="wine-form"> Remove the label photo</label>
+        {% endif %}
+        <label class="button file-button">
+          {{ "Choose a new photo" if wine and wine.label_photo_path else "Choose or take a photo" }}
+          <input type="file" name="photo" id="photo-input" accept="image/*" form="wine-form" hidden>
+        </label>
+        <p class="muted small" id="photo-status" aria-live="polite"></p>
+        <div id="ocr" hidden>
+          <h3>Text read from the label</h3>
+          <p class="muted small">Copy what you need into the form.</p>
+          <pre id="ocr-text"></pre>
+          <p id="vintage-guess" hidden>Vintage looks like <strong></strong>.
+            <button type="button" class="link-button strong" id="use-vintage">Use it</button></p>
+        </div>
+      </section>
+      <section class="helper" id="barcode-helper">
+        <h2>Barcode</h2>
+        <p class="muted small">Type the digits under the barcode (or scan them with a USB scanner), then look it up.</p>
+        <div class="inline">
+          <input type="text" id="barcode-lookup" inputmode="numeric" autocomplete="off" aria-label="Barcode digits"
+                 value="{{ values.get('barcode', '') }}">
+          <button type="button" class="button" id="barcode-button">Look up</button>
+        </div>
+        <div id="barcode-result" class="small" aria-live="polite"></div>
+      </section>
+    </aside>
+  </div>
+
+  {% for id, items in [
+      ("dl-producers", suggestions.producers), ("dl-countries", suggestions.countries),
+      ("dl-regions", suggestions.regions), ("dl-sources", suggestions.sources),
+      ("dl-varietals", suggestions.varietals),
+  ] %}
+  <datalist id="{{ id }}">{% for item in items %}<option value="{{ item }}">{% endfor %}</datalist>
+  {% endfor %}
+  <template id="blend-row">
+    <div class="blend-row">
+      <input name="grape" list="dl-varietals" placeholder="Grape" aria-label="Grape" maxlength="100">
+      <input name="percentage" type="number" min="0" max="100" step="0.1" placeholder="%" aria-label="Percent">
+      <button type="button" class="link-button" data-remove-row aria-label="Remove grape">✕</button>
+    </div>
+  </template>
+</section>
+{% endblock %}

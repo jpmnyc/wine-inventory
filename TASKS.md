@@ -615,13 +615,26 @@ any order once the phase's first task is complete.
   "Edit wine" links to `/wines/<id>/edit` (placeholder until 10.4); Add
   bottles comes with 10.4.
 
-### [ ] 10.4 Add and edit wine
+### [x] 10.4 Add and edit wine
 - One form for `/wines/new` and `/wines/<id>/edit`; blends; first lot on add;
   Add bottles (new lot) from detail. Duplicate check offers adding to the
   existing wine. Remembers the last unit and rack.
 - Label photo upload with client-side resize; OCR panel; barcode lookup.
 - **Done when:** a wine can be added by hand, from a label photo, and from a
   barcode, and edited.
+- Settled in 10.4: grapes are typed by name (suggested from the list); an
+  unknown name becomes a new grape in the same save, matched ignoring case.
+  Producer, country, region and source suggest values already used. Every
+  field problem is reported at once (422, input kept). Same producer + vintage
+  (ignoring case and accents; NV with NV) shows a live hint while typing and,
+  on save, a 409 notice with "Add the bottles to this wine" or "It's a
+  different wine — add it". The last unit and rack live in the session. The
+  photo is resized in the browser (1600px JPEG), read by OCR straight away
+  (text beside the form, "Use it" for the vintage guess) and saved with the
+  form; an unreadable photo still saves the wine, with a warning. Barcode
+  lookup fills only empty fields and lists wines already carrying the code.
+  Camera barcode scanning is left to 10.8 (Capture). Add bottles opens inline
+  on the wine's page or panel and re-renders the wine.
 
 ### [ ] 10.5 Inbox
 - `/inbox`: capture list, photo + OCR text beside the prefilled form, matches,

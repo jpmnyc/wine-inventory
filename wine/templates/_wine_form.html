@@ -1,0 +1,88 @@
+{#- Add or edit a wine. Errors (422) or a possible duplicate (409) re-render
+    this form; the photo and helpers beside it stay put. -#}
+{% from "_fields.html" import field, lot_fields %}
+{% set action = url_for('pages.update_wine', wine_id=wine.id) if wine else url_for('pages.create_wine') %}
+<form id="wine-form" class="form wine-form" method="post" action="{{ action }}" enctype="multipart/form-data"
+      hx-post="{{ action }}" hx-encoding="multipart/form-data" hx-target="this" hx-swap="outerHTML"
+      hx-include="[form='wine-form']">
+  {% if errors %}<p class="flash flash-error" role="alert">Check the fields marked below.</p>{% endif %}
+
+  {% if similar %}
+  <div class="similar notice" role="alert">
+    <p><strong>You already have {{ "this wine" if similar|length == 1 else "wines like this" }}:</strong></p>
+    {% include "_similar_list.html" %}
+    <p class="similar-actions">
+      <button class="button primary" name="confirm_new" value="1">It's a different wine — add it</button>
+    </p>
+  </div>
+  {% endif %}
+
+  <fieldset>
+    <legend>Wine</legend>
+    <div class="grid">
+      {% call field("producer", "Producer", values, errors, class="wide") %} list="dl-producers" required maxlength="200"
+        {%- if not wine %} hx-get="{{ url_for('pages.similar_wines') }}" hx-trigger="change, keyup changed delay:400ms"
+        hx-target="#similar-hint" hx-swap="innerHTML" hx-include="#f-vintage"{% endif %}{% endcall %}
+      {% call field("wine_name", "Wine", values, errors, class="wide", hint="(cuvée, vineyard)") %} maxlength="200"{% endcall %}
+      {% call field("vintage", "Vintage", values, errors, type="number", class="short", hint="(blank = NV)") %} min="1800" max="2200"
+        {%- if not wine %} hx-get="{{ url_for('pages.similar_wines') }}" hx-trigger="change"
+        hx-target="#similar-hint" hx-swap="innerHTML" hx-include="#f-producer"{% endif %}{% endcall %}
+      <label class="field{% if errors.wine_type %} invalid{% endif %}">
+        <span>Type</span>
+        <select name="wine_type" id="f-wine_type" required>
+          <option value="">Choose…</option>
+          {% for t in wine_types %}
+          <option value="{{ t }}"{% if values.get('wine_type') == t %} selected{% endif %}>{{ t|type_label }}</option>
+          {% endfor %}
+        </select>
+        {% if errors.wine_type %}<small class="error" id="e-wine_type">{{ errors.wine_type }}</small>{% endif %}
+      </label>
+      {% call field("country", "Country", values, errors) %} list="dl-countries" maxlength="100"{% endcall %}
+      {% call field("region", "Region", values, errors) %} list="dl-regions" maxlength="100"{% endcall %}
+    </div>
+    {% if not wine %}<div id="similar-hint" aria-live="polite"></div>{% endif %}
+
+    <div class="field{% if errors.grape %} invalid{% endif %}">
+      <span>Grapes <span class="muted">(percent optional)</span></span>
+      <div id="blend" class="blend">
+        {% set grapes = values.getlist('grape') %}
+        {% set pcts = values.getlist('percentage') %}
+        {% for name in (grapes or [""]) %}
+        <div class="blend-row">
+          <input name="grape" list="dl-varietals" placeholder="Grape" aria-label="Grape" maxlength="100" value="{{ name }}">
+          <input name="percentage" type="number" min="0" max="100" step="0.1" placeholder="%" aria-label="Percent"
+                 value="{{ pcts[loop.index0] if loop.index0 < pcts|length else '' }}">
+          <button type="button" class="link-button" data-remove-row aria-label="Remove grape">✕</button>
+        </div>
+        {% endfor %}
+      </div>
+      <button type="button" class="link-button strong" data-add-row>+ Add grape</button>
+      {% if errors.grape %}<small class="error">{{ errors.grape }}</small>{% endif %}
+    </div>
+
+    <div class="grid">
+      {% call field("drink_from_year", "Drink from", values, errors, type="number", class="short") %} min="1800" max="2300"{% endcall %}
+      {% call field("drink_to_year", "Drink until", values, errors, type="number", class="short") %} min="1800" max="2300"{% endcall %}
+      {% call field("abv", "ABV %", values, errors, type="number", class="short") %} step="0.1" min="0" max="100"{% endcall %}
+      {% call field("volume_ml", "Bottle (ml)", values, errors, type="number", class="short") %} min="1" placeholder="750"{% endcall %}
+      {% call field("barcode", "Barcode", values, errors) %} inputmode="numeric" maxlength="20"{% endcall %}
+    </div>
+    <label class="field{% if errors.notes %} invalid{% endif %}">
+      <span>Notes</span>
+      <textarea name="notes" id="f-notes" rows="3">{{ values.get('notes', '') }}</textarea>
+      {% if errors.notes %}<small class="error">{{ errors.notes }}</small>{% endif %}
+    </label>
+  </fieldset>
+
+  {% if not wine %}
+  <fieldset>
+    <legend>Bottles</legend>
+    <div class="grid">{{ lot_fields(values, errors, storage_units) }}</div>
+  </fieldset>
+  {% endif %}
+
+  <div class="form-actions">
+    <button class="button primary" type="submit">{{ "Save" if wine else "Add wine" }}</button>
+    <a class="button" href="{{ url_for('pages.wine_detail', wine_id=wine.id) if wine else url_for('pages.cellar') }}">Cancel</a>
+  </div>
+</form>

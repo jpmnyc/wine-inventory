@@ -17,9 +17,9 @@ end of task 7.2.
 
 | | |
 |---|---|
-| Done | Tasks **0.1 – 8.3**, **9.1 – 9.3**, **10.1 – 10.3** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
+| Done | Tasks **0.1 – 8.3**, **9.1 – 9.3**, **10.1 – 10.4** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
 | Remaining | Household access (`DEPLOY.md` §11; `wine.patrickmahoney.com` redirect done); off-site Hyper Backup (skipped for now, §9); then Phase 9 (backend additions for the UI) and Phase 10 (UI) in `TASKS.md`. UI designed 2026-11-16: `DESIGN.md` "User Interface". |
-| Tests | 687 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
+| Tests | 724 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
 | Repo | Private GitHub repo `jpmnyc/wine-inventory`, branch `main`. |
 | Tags | One annotated tag per task: `task-0.1` … `task-8.3` (no `task-4.2`; see 3.2). |
 | Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings → `0007` tasting date nullable → `0008` captures → `0009` stock counts. |
@@ -123,7 +123,8 @@ wine/
   api/             thin blueprints: parse → call service → dump
   pages/           server-rendered pages (Jinja + htmx): parse → service → render;
                    common.py: full page vs. fragment, form errors (10.1);
-                   one module per area (account, cellar, wine, …), display.py filters
+                   one module per area (account, cellar, wine, wine_form, …),
+                   display.py filters; flashed messages show in base.html's #flash
   templates/       base.html (top tabs / phone bottom bar), pages, `_*.html` partials
   static/          app.css (light/dark tokens), app.js (`api()` for camera/upload
                    flows), manifest.json + icons, vendor/htmx
@@ -224,6 +225,13 @@ timestamps ISO UTC with `Z`; state-changing requests without a JSON body send
   e.g. Opened one returns `_wine.html` and `HX-Trigger: cellar-changed`; the
   Cellar results listen for it and reload themselves. Undo is just deleting
   the tasting (the service puts the bottle back).
+- **Add wine checks for a duplicate before saving** (10.4): same producer
+  (folded) and vintage (NV = NV) → 409 re-render listing those wines with
+  "Add the bottles to this wine" (posts the form's bottle fields to that
+  wine's lots) or "It's a different wine — add it" (`confirm_new`). A live
+  hint shows the same while typing. Grapes are typed by name and created on
+  save if new (`varietals_by_name`, case-insensitive like the uniqueness
+  rule). The last unit and rack used are kept in the session cookie.
 - **Pages are protected by default** like the API (10.1): signed-out page
   visits redirect to `/login?next=…` (`next` must be a path on this site);
   signed-out htmx calls get 401 + `HX-Redirect`. The login page and
@@ -266,6 +274,13 @@ timestamps ISO UTC with `Z`; state-changing requests without a JSON body send
 - Barcode: check digit verified before any network call; UPC-A and EAN-13 of
   the same product are one cache key; own cellar first (no quota used);
   hits cached 180 days, misses 30; failures not cached.
+- **The Add/Edit form's photo is resized in the browser, then rides along
+  with the form** (10.4): `wine_form.js` makes a 1600px JPEG (falls back to
+  the original when the browser can't decode it, e.g. HEIC outside Safari;
+  the server converts those), swaps it into the file input, and sends it to
+  `/ocr/label` at once so the text is beside the form while typing. The photo
+  is attached after the wine commits; if it can't be read, the wine is still
+  saved and a warning is flashed.
 
 ### Backup & integrity
 - Backups are SQLite online-backup copies, integrity-checked, hashed, recorded
@@ -390,6 +405,11 @@ Things that cost time or would have bitten in production — worth remembering.
   once the app has handled a request, and `auth_client` already has (it logs
   in). Register them in an `app` fixture override, as `tests/test_app.py` and
   `tests/test_pages.py` do. Routes outside `/api/` now also need a login.
+- **Form inputs need `min-width: 0`** (10.4): a text input's intrinsic width
+  (~20 characters) overflows a narrow grid cell, so the phone form scrolled
+  sideways until `.field input` got `min-width: 0; width: 100%`.
+- **htmx logs every 4xx as a console error** (10.4), including the deliberate
+  409 "you already have this wine" and 422 form re-renders. Not a bug.
 
 ## 8. Deployment: what's built and what 8.2 – 8.3 must get right
 

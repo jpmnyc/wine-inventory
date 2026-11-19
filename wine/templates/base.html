@@ -16,6 +16,7 @@
   <link rel="apple-touch-icon" href="{{ static_url('icons/icon-180.png') }}">
   <script src="{{ static_url('vendor/htmx-2.0.4.min.js') }}" defer></script>
   <script src="{{ static_url('app.js') }}" type="module"></script>
+  {% block scripts %}{% endblock %}
 </head>
 {#- X-Requested-With on every htmx request: the CSRF check (wine/security.py). #}
 <body hx-headers='{"X-Requested-With": "XMLHttpRequest"}'>
@@ -44,7 +45,11 @@
   {% endif %}
 
   <main id="main">
-    <div id="flash" aria-live="polite"></div>
+    <div id="flash" aria-live="polite">
+      {%- for category, message in get_flashed_messages(with_categories=true) %}
+      <p class="flash{% if category == 'error' %} flash-error{% endif %}" role="status">{{ message }}</p>
+      {%- endfor %}
+    </div>
     {% block content %}{% endblock %}
   </main>
 

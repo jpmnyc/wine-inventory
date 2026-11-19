@@ -20,16 +20,6 @@ def locations():
     return _placeholder("locations", "Locations", "10.6")
 
 
-@bp.get("/wines/new")
-def add_wine():
-    return _placeholder("add", "Add wine", "10.4")
-
-
-@bp.get("/wines/<int:wine_id>/edit")
-def edit_wine(wine_id: int):
-    return _placeholder("cellar", "Edit wine", "10.4")
-
-
 @bp.get("/capture")
 def capture():
     return _placeholder("capture", "Capture", "10.8")
