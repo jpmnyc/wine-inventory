@@ -118,6 +118,7 @@ def test_next_form_remembers_the_location(auth_client, cellar):
     [
         ({"producer": ""}, "producer", "Enter the producer."),
         ({"wine_type": ""}, "wine_type", "Choose a type."),
+        ({"country": " "}, "country", "Enter the country."),
         ({"vintage": "twenty"}, "vintage", "Enter a whole number."),
         ({"price": "cheap"}, "price", "Enter a price like 45 or 45.50."),
         ({"quantity": ""}, "quantity", "How many bottles?"),
@@ -242,6 +243,7 @@ def test_edit_saves_and_replaces_the_blend(auth_client, session, cellar):
         "wine_name": "Lytton Springs",
         "vintage": "",
         "wine_type": "red",
+        "country": "USA",
         "drink_to_year": "2035",
         "grape": ["Petite Sirah"],
         "percentage": [""],
@@ -265,7 +267,7 @@ def test_edit_errors_rerender(auth_client, cellar):
 
 def test_edit_replaces_and_removes_the_photo(auth_client, session, cellar):
     url = f"/wines/{cellar['ridge']}/edit"
-    base = {"producer": "Ridge", "wine_type": "red"}
+    base = {"producer": "Ridge", "wine_type": "red", "country": "USA"}
     auth_client.post(
         url,
         data={**base, "photo": (io.BytesIO(jpeg()), "a.jpg")},
@@ -359,19 +361,20 @@ def test_region_suggestions_follow_the_country(auth_client, session, cellar):
         datalist = re.search(r'<datalist id="dl-regions">(.*?)</datalist>', body).group(1)
         return re.findall(r'<option value="([^"]*)">', datalist)
 
-    assert regions(text(auth_client.get(ADD))) == ["Rhône", "Sonoma County"]  # no country yet
+    add_form = text(auth_client.get(ADD))
+    assert regions(add_form) == []  # no country yet, so no region either
+    assert re.search(r'name="region"[^>]* disabled placeholder="Enter the country first"', add_form)
     data = re.search(
         r'<script type="application/json" id="regions-data">(.*?)</script>',
         text(auth_client.get(ADD)),
     )
     assert '"usa": ["Sonoma County"]' in data.group(1) and '"france": ["Rhône"]' in data.group(1)
 
-    page = text(auth_client.get(f"/wines/{cellar['ridge']}/edit"))
-    assert regions(page) == ["Rhône", "Sonoma County"]  # Ridge in the fixture has no country
-
     session.get(Wine, cellar["ridge"]).country = "usa"
     session.commit()
-    assert regions(text(auth_client.get(f"/wines/{cellar['ridge']}/edit"))) == ["Sonoma County"]
+    page = text(auth_client.get(f"/wines/{cellar['ridge']}/edit"))
+    assert regions(page) == ["Sonoma County"]
+    assert not re.search(r'name="region"[^>]* disabled', page)
     session.get(Wine, cellar["ridge"]).country = "Chile"
     session.commit()
     assert regions(text(auth_client.get(f"/wines/{cellar['ridge']}/edit"))) == []

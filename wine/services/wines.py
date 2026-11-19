@@ -196,7 +196,6 @@ def form_suggestions(session: Session) -> dict[str, Any]:
     return {
         "producers": used(Wine.producer),
         "countries": used(Wine.country),
-        "regions": used(Wine.region),
         "regions_by_country": regions_by_country,
         "sources": used(BottleLot.purchase_source),
         "varietals": used(Varietal.name),

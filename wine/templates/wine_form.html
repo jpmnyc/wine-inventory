@@ -52,14 +52,14 @@
   {% set country = (values.get('country') or '')|trim %}
   {% for id, items in [
       ("dl-producers", suggestions.producers), ("dl-countries", suggestions.countries),
-      ("dl-regions", suggestions.regions_by_country.get(fold(country), []) if country else suggestions.regions),
+      ("dl-regions", suggestions.regions_by_country.get(fold(country), [])),
       ("dl-sources", suggestions.sources),
       ("dl-varietals", suggestions.varietals),
   ] %}
   <datalist id="{{ id }}">{% for item in items %}<option value="{{ item }}">{% endfor %}</datalist>
   {% endfor %}
   {#- wine_form.js swaps the region suggestions as the country changes. -#}
-  <script type="application/json" id="regions-data">{{ {"all": suggestions.regions, "byCountry": suggestions.regions_by_country}|tojson }}</script>
+  <script type="application/json" id="regions-data">{{ suggestions.regions_by_country|tojson }}</script>
   <template id="blend-row">
     <div class="blend-row">
       <input name="grape" list="dl-varietals" placeholder="Grape" aria-label="Grape" maxlength="100">

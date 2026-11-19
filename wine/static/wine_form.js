@@ -126,20 +126,28 @@ async function lookUpBarcode() {
   fillIfEmpty("wine_name", result.name);
 }
 
-// --- region suggestions follow the country ----------------------------------------------
+// --- region follows the country --------------------------------------------------------
 
 /** Like the server's fold(): ignore case and accents. */
 const fold = (text) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
+/** Region is only open once there's a country, and suggests that country's
+ *  regions (none for a country not used yet). */
 function showRegionsFor(country) {
-  const data = JSON.parse($("regions-data").textContent);
-  // No country yet: every region. A country: only its regions (none if it's new).
-  const regions = country.trim() ? data.byCountry[fold(country)] ?? [] : data.all;
+  const byCountry = JSON.parse($("regions-data").textContent);
+  const regions = country.trim() ? byCountry[fold(country)] ?? [] : [];
   $("dl-regions").replaceChildren(...regions.map((name) => new Option(name)));
+  const region = field("region");
+  region.disabled = !country.trim();
+  region.placeholder = region.disabled ? "Enter the country first" : "";
 }
 
 // Delegated: the form is swapped out when it re-renders after an error.
 document.addEventListener("input", (event) => {
+  if (event.target.id === "f-country") showRegionsFor(event.target.value);
+});
+// Filled by code (e.g. a barcode lookup) rather than typed.
+document.addEventListener("change", (event) => {
   if (event.target.id === "f-country") showRegionsFor(event.target.value);
 });
 

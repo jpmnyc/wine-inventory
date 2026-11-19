@@ -1,6 +1,7 @@
 {#- Add or edit a wine. Errors (422) or a possible duplicate (409) re-render
     this form; the photo and helpers beside it stay put. -#}
 {% from "_fields.html" import field, lot_fields %}
+{% set has_country = (values.get('country') or '')|trim %}
 {% set action = url_for('pages.update_wine', wine_id=wine.id) if wine else url_for('pages.create_wine') %}
 <form id="wine-form" class="form wine-form" method="post" action="{{ action }}" enctype="multipart/form-data"
       hx-post="{{ action }}" hx-encoding="multipart/form-data" hx-target="this" hx-swap="outerHTML"
@@ -37,8 +38,10 @@
         </select>
         {% if errors.wine_type %}<small class="error" id="e-wine_type">{{ errors.wine_type }}</small>{% endif %}
       </label>
-      {% call field("country", "Country", values, errors) %} list="dl-countries" maxlength="100"{% endcall %}
-      {% call field("region", "Region", values, errors) %} list="dl-regions" maxlength="100"{% endcall %}
+      {% call field("country", "Country", values, errors) %} list="dl-countries" required maxlength="100"{% endcall %}
+      {#- Regions belong to a country: disabled (so not sent) until one is entered. -#}
+      {% call field("region", "Region", values, errors) %} list="dl-regions" maxlength="100"
+        {%- if not has_country %} disabled placeholder="Enter the country first"{% endif %}{% endcall %}
     </div>
     {% if not wine %}<div id="similar-hint" aria-live="polite"></div>{% endif %}
 

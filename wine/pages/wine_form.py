@@ -70,6 +70,8 @@ def parse_wine(form: MultiDict) -> tuple[dict[str, Any], list[tuple[str, float |
         fields["volume_ml"] = DEFAULT_VOLUME_ML
     if not fields["producer"]:
         errors["producer"] = "Enter the producer."
+    if not fields["country"]:
+        errors["country"] = "Enter the country."
     if fields["wine_type"] not in {t.value for t in WineType}:
         errors["wine_type"] = "Choose a type."
 
