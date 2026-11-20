@@ -1,1 +1,2 @@
-<p class="flash flash-error" role="alert">{{ message }}</p>
+{#- One message for #flash: an error unless `ok`. -#}
+<p class="flash{% if not ok %} flash-error{% endif %}" role="{{ 'status' if ok else 'alert' }}">{{ message }}</p>

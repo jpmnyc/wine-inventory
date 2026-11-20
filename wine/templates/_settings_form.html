@@ -1,0 +1,22 @@
+{#- The alert settings; Save re-renders this form (errors: 422). -#}
+{% from "_fields.html" import field %}
+<form id="settings-form" class="form settings-form" hx-put="{{ url_for('pages.save_settings') }}"
+      hx-target="this" hx-swap="outerHTML">
+  {% if errors %}<p class="flash flash-error" role="alert">Check the fields marked below.</p>{% endif %}
+  {% if not mail_configured %}
+  <p class="notice small"><span>Email isn't set up on the server (<code>SMTP_HOST</code> and <code>SMTP_FROM</code>
+    in <code>config/.env</code>), so no alerts or digests can be sent yet.</span></p>
+  {% endif %}
+  {% call field("alert_email", "Alert email", values, errors, type="email",
+                hint="(restored-from-backup warnings, failed backups, the weekly digest)") %} maxlength="254" autocomplete="email"{% endcall %}
+  {% call field("drink_soon_years", "Drink soon", values, errors, type="number", class="short",
+                hint="(a wine is “drink soon” when its window closes within this many years; 0 = this year)") %} min="0" max="10" required{% endcall %}
+  <label class="check"><input type="checkbox" name="weekly_digest_enabled" value="1"
+         {%- if values.weekly_digest_enabled %} checked{% endif %}> Send a weekly digest on Sundays</label>
+  <label class="check"><input type="checkbox" name="digest_when_empty" value="1"
+         {%- if values.digest_when_empty %} checked{% endif %}> … even when there's nothing to report</label>
+  <div class="settings-row">
+    <button class="button primary" type="submit">Save</button>
+    {% if saved %}<span class="saved" role="status">Saved.</span>{% endif %}
+  </div>
+</form>

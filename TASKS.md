@@ -707,9 +707,23 @@ any order once the phase's first task is complete.
   small EAN-13 read after resizing; three bottles in a row; Save and finish
   to the Inbox); the real-iPhone camera check comes with the next deploy.
 
-### [ ] 10.9 Settings and reference data
+### [x] 10.9 Settings and reference data
 - `/settings`: alert email and digest options, test email, download backup;
   `/storage` and `/varietals` management (usage counts, delete disabled when
   in use).
 - **Done when:** everything the Settings API exposes can be changed from the
   page.
+- Settled in 10.9: one form for the four settings (Save re-renders it, with
+  "Saved." or field errors); unticked boxes are off. The test-email button
+  shares `send_test_email()` with the API (same rate limit), is disabled when
+  SMTP isn't configured (the form says so), and answers in `#flash`. Backup:
+  a plain link to `GET /api/v1/backup/download`, plus when the newest kept
+  hourly copy was made (from the backup manifest). `/storage` and
+  `/varietals` are one page built twice (`wine/pages/reference.py`, like the
+  API's blueprint factory): add, rename in place (`?edit=<id>`), delete with a
+  confirm; every action re-renders the list with its message out of band.
+  Delete is disabled while lots (even empty ones) or wines use an entry;
+  Inbox bottles don't block it, and the confirm says they'll lose their
+  location. The page calls varietals "grapes", in its messages too. The
+  placeholders module is gone; `/more` has its own. Checked in headless
+  Chrome at laptop and iPhone widths.

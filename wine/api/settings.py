@@ -33,9 +33,8 @@ def patch_settings():
     return _out(update_settings(get_session(), body.model_dump(exclude_unset=True)))
 
 
-@bp.post("/test-email")
-@limiter.limit("5 per minute")
-def test_email():
+def send_test_email() -> str:
+    """Email the alert address; returns it. Shared with the Settings page."""
     settings = get_settings(get_session())
     if not settings.alert_email:
         raise APIError(
@@ -57,4 +56,10 @@ def test_email():
         raise APIError(
             502, "mail_failed", "The mail server refused or was unreachable.", {"reason": str(exc)}
         ) from None
-    return {"sent_to": settings.alert_email}
+    return settings.alert_email
+
+
+@bp.post("/test-email")
+@limiter.limit("5 per minute")
+def test_email():
+    return {"sent_to": send_test_email()}

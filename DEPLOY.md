@@ -202,17 +202,11 @@ sudo docker compose exec tailscale tailscale status | head -3
 Then, from the Mac or a phone with Tailscale on:
 
 - <https://wine.<tailnet>.ts.net/api/v1/health> → `{"status": "ok"}`
-- Log in with the household password (until the UI exists, via the API:
-  `curl -c jar -H 'Content-Type: application/json' -d '{"password":"…"}' https://wine.<tailnet>.ts.net/api/v1/auth/login`)
+- Log in with the household password at <https://wine.<tailnet>.ts.net>.
 
 Send a test email (proves SMTP and `ALERT_EMAIL` before you rely on them):
-
-```sh
-curl -b jar -X PATCH -H 'Content-Type: application/json' \
-     -d '{"alert_email": "you@gmail.com"}' https://wine.<tailnet>.ts.net/api/v1/settings
-curl -b jar -X POST -H 'X-Requested-With: XMLHttpRequest' \
-     https://wine.<tailnet>.ts.net/api/v1/settings/test-email
-```
+**Settings → Alert email**, Save, then **Send a test email**. (The button is
+disabled until `SMTP_HOST` and `SMTP_FROM` are set in `config/.env`.)
 
 Both containers have `restart: unless-stopped`, so they come back after a
 NAS reboot or DSM update. Container Manager's **Container** list shows them

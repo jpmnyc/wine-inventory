@@ -1,0 +1,68 @@
+{#- A storage-unit or grape list (wine/pages/reference.py): every action
+    re-renders this. `edit` is the row shown as a rename form. -#}
+{% set ep = ref.endpoint %}
+<div id="reference" hx-target="#reference" hx-swap="outerHTML">
+  <h1>{{ ref.title }}</h1>
+  <p class="muted small">{{ ref.hint }}</p>
+
+  <form class="ref-add" hx-post="{{ url_for('pages.' ~ ep ~ '_add') }}">
+    <label class="field{% if errors.new %} invalid{% endif %}">
+      <span class="visually-hidden">New {{ ref.noun }}</span>
+      <input name="name" value="{{ new_name or '' }}" placeholder="New {{ ref.noun }}" maxlength="100" required
+             {%- if errors.new %} aria-invalid="true" aria-describedby="e-new" autofocus{% endif %}>
+      {% if errors.new %}<small class="error" id="e-new">{{ errors.new }}</small>{% endif %}
+    </label>
+    <button class="button primary" type="submit">Add</button>
+  </form>
+
+  {% if items %}
+  <ul class="ref-list">
+    {% for item in items %}
+    {% set uses = item[ref.kind.in_use_key] %}
+    <li class="ref-row">
+      {% if edit == item.id %}
+      <form class="ref-rename" hx-patch="{{ url_for('pages.' ~ ep ~ '_rename', item_id=item.id) }}">
+        <label class="field{% if errors.get(item.id) %} invalid{% endif %}">
+          <span class="visually-hidden">Name</span>
+          <input name="name" value="{{ edit_name if edit_name is defined else item.name }}" maxlength="100" required autofocus
+                 {%- if errors.get(item.id) %} aria-invalid="true" aria-describedby="e-{{ item.id }}"{% endif %}>
+          {% if errors.get(item.id) %}<small class="error" id="e-{{ item.id }}">{{ errors[item.id] }}</small>{% endif %}
+        </label>
+        <button class="button primary small" type="submit">Save</button>
+        <button class="button small" type="button" hx-get="{{ url_for('pages.' ~ ep) }}">Cancel</button>
+      </form>
+      {% else %}
+      <span class="ref-name">{{ item.name }}</span>
+      <span class="ref-uses muted small">
+        {%- if ep == "storage" -%}
+          {%- if item.bottle_count %}{{ item.bottle_count }} bottle{{ "s" if item.bottle_count != 1 }}
+            {%- if item.lot_count > 1 %} in {{ item.lot_count }} lots{% endif %}
+          {%- elif item.lot_count %}empty now, but {{ item.lot_count }} lot{{ "s" if item.lot_count != 1 }} still point{{ "s" if item.lot_count == 1 }} here
+          {%- else %}not used{% endif %}
+          {%- if item.inbox_bottle_count %} · {{ item.inbox_bottle_count }} in the Inbox{% endif %}
+        {%- else -%}
+          {%- if item.wine_count %}{{ item.wine_count }} wine{{ "s" if item.wine_count != 1 }}{% else %}not used{% endif %}
+        {%- endif -%}
+      </span>
+      <span class="ref-actions">
+        <button class="button small" type="button" hx-get="{{ url_for('pages.' ~ ep, edit=item.id) }}">Rename</button>
+        <button class="button small danger" type="button"
+                hx-delete="{{ url_for('pages.' ~ ep ~ '_delete', item_id=item.id) }}"
+                hx-confirm="Delete {{ item.name }}?{% if item.inbox_bottle_count %} Its {{ item.inbox_bottle_count }} Inbox bottle{{ 's' if item.inbox_bottle_count != 1 }} will have no location.{% endif %}"
+                {%- if uses %} disabled title="In use, so it can't be deleted"{% endif %}>Delete</button>
+      </span>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">None yet.</p>
+  {% endif %}
+</div>
+{%- if oob_flash %}
+<div id="flash" aria-live="polite" hx-swap-oob="true">
+  {%- for category, message in get_flashed_messages(with_categories=true) %}
+  <p class="flash{% if category == 'error' %} flash-error{% endif %}" role="status">{{ message }}</p>
+  {%- endfor %}
+</div>
+{%- endif %}

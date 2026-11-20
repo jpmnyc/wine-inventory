@@ -601,3 +601,29 @@ button.phone-loc:hover, button.phone-loc:focus-visible { border-color: var(--acc
 .bottle-stepper input { text-align: center; font-size: 1.1rem; }
 .capture-where { display: grid; grid-template-columns: minmax(0, 1fr) 6.5rem; gap: .75rem; }
 .capture-actions { display: flex; flex-direction: column; gap: .5rem; margin-top: .25rem; }
+
+/* --- Settings, storage units, grapes (10.9) ------------------------------------------- */
+.settings-page, .reference-page { max-width: 40rem; }
+.settings-section { padding: .25rem 0 1.25rem; border-bottom: 1px solid var(--line); margin-bottom: 1.25rem; }
+.settings-section:last-child { border-bottom: 0; }
+.settings-section h2 { font-size: 1.05rem; margin: 0 0 .75rem; }
+.settings-form .notice { margin: 0; }
+.settings-form .check { font-size: .95rem; color: var(--text); }
+.settings-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: .75rem; }
+.settings-form .settings-row { margin-top: .25rem; }
+.saved { color: var(--window-ready); font-weight: 550; }
+.ref-add { display: flex; align-items: flex-start; gap: .5rem; margin: 1rem 0; }
+.ref-add .field { flex: 1; }
+.ref-list { list-style: none; margin: 0; padding: 0; }
+.ref-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .25rem .75rem; align-items: center;
+  padding: .5rem 0; border-bottom: 1px solid var(--line);
+}
+.ref-actions { display: flex; gap: .4rem; }
+.ref-rename { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: .4rem; }
+.ref-rename .field { flex: 1; }
+@media (max-width: 700px) {
+  .ref-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .ref-uses { grid-row: 2; }
+  .ref-actions { grid-row: 1 / span 2; grid-column: 2; }
+}

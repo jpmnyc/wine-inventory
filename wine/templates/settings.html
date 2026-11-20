@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page settings-page">
+  <h1>Settings</h1>
+
+  <section class="settings-section">
+    <h2>Alerts</h2>
+    {% include "_settings_form.html" %}
+    <div class="settings-row">
+      <button type="button" class="button" hx-post="{{ url_for('pages.settings_test_email') }}"
+              {%- if not mail_configured %} disabled{% endif %}>Send a test email</button>
+      <span class="muted small">To the address above, as it was last saved.</span>
+    </div>
+  </section>
+
+  <section class="settings-section">
+    <h2>Backup</h2>
+    <p class="muted small">
+      {%- if latest_backup %}{% set made = latest_backup|local %}
+      Automatic copies are made hourly when something has changed. Latest: {{ made|nice_date }}
+      at {{ made.strftime("%H:%M") }}; {{ backups_kept }} kept.
+      {%- else %}
+      No automatic backup has been made yet (they run hourly from the NAS's Task Scheduler).
+      {%- endif %}
+    </p>
+    <div class="settings-row">
+      <a class="button" href="{{ url_for('api_v1.backup.download') }}" download>Download a backup</a>
+      <span class="muted small">A zip of the database and photos, checked before it's sent.</span>
+    </div>
+  </section>
+
+  <section class="settings-section">
+    <h2>Lists</h2>
+    <ul class="link-list">
+      <li><a href="{{ url_for('pages.storage') }}">Storage units</a></li>
+      <li><a href="{{ url_for('pages.varietals') }}">Grapes</a></li>
+    </ul>
+  </section>
+</section>
+{% endblock %}
