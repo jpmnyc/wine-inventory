@@ -449,6 +449,11 @@ Things that cost time or would have bitten in production — worth remembering.
   re-creates constraints from reflection. Checked the CHECK and composite FK
   survive both ways; `test_0007_keeps_tastings_and_constraints` guards it.
 
+- **Date inputs on iPad/iPhone Safari** ignore `width` and render taller with
+  the date centred (the lot form's Bought field spilled into From). Fixed with
+  `appearance: none` on `input[type=date]` and a left-aligned
+  `::-webkit-date-and-time-value` (`app.css`).
+
 ---
 - **Test-only routes go in a fixture** (10.1): Flask refuses `app.get(...)`
   once the app has handled a request, and `auth_client` already has (it logs
