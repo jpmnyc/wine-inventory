@@ -689,12 +689,23 @@ any order once the phase's first task is complete.
   Checked in headless Chrome as an iPhone, then on a real iPhone over
   Tailscale after the 2026-11-19 deploy.
 
-### [ ] 10.8 Phone: Capture
+### [x] 10.8 Phone: Capture
 - `/capture`: camera input, client-side resize, barcode read from the photo
   (vendored library), bottles and location remembered between shots, Save
   and next / Save and finish.
 - **Done when:** a mixed case can be captured on the phone and appears in the
   laptop Inbox.
+- Settled in 10.8: a page route (`POST /capture`, multipart through htmx)
+  rather than the JSON API, like the Add form: `capture.js` resizes the photo
+  into the file input and puts the barcode in a hidden field, and the form
+  carries both. Barcode reader: zxing-wasm 3.1.6, vendored, loaded on the
+  first photo. Location is the same remembered one as the Add form's; the
+  bottle count carries over between shots and goes back to one on Save and
+  finish, which opens the Inbox. The note isn't carried over. Errors (no
+  photo, bad count) show above the form and leave it, photo included, as it
+  was. Checked in headless Chrome as an iPhone (a 4000×3000 photo with a
+  small EAN-13 read after resizing; three bottles in a row; Save and finish
+  to the Inbox); the real-iPhone camera check comes with the next deploy.
 
 ### [ ] 10.9 Settings and reference data
 - `/settings`: alert email and digest options, test email, download backup;

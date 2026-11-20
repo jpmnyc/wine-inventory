@@ -1,10 +1,7 @@
 // Add / edit wine (wine_form.html): label photo (resized here, read by OCR),
 // barcode lookup, and the grape rows. The photo itself is sent with the form.
 
-import { api, ApiError } from "./app.js";
-
-const LONG_EDGE = 1600;  // DESIGN.md: photos resized client-side before upload
-const JPEG_QUALITY = 0.85;
+import { api, ApiError, resizePhoto } from "./app.js";
 
 const $ = (id) => document.getElementById(id);
 const field = (name) => document.querySelector(`#wine-form [name="${name}"]`);
@@ -26,31 +23,12 @@ function escapeHtml(text) {
 
 // --- label photo ------------------------------------------------------------------------
 
-/** A JPEG no longer than LONG_EDGE on its long side, or null if the browser
- *  can't decode the image (e.g. HEIC outside Safari): the server handles those. */
-async function resize(file) {
-  let bitmap;
-  try {
-    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  } catch {
-    return null;
-  }
-  const scale = Math.min(1, LONG_EDGE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY));
-  return blob && new File([blob], "label.jpg", { type: "image/jpeg" });
-}
-
 async function onPhotoChosen(input) {
   const original = input.files[0];
   if (!original) return;
   const status = $("photo-status");
   status.textContent = "Preparing the photo…";
-  const resized = await resize(original);
+  const resized = await resizePhoto(original);
   const photo = resized ?? original;
   if (resized) {
     // Send the small version with the form instead of the original.

@@ -3,16 +3,11 @@
 from wine.pages import bp
 from wine.pages.common import render
 
-# --- placeholders until each page's task (10.7 – 10.9) ---------------------------------
+# --- placeholders until each page's task (10.9) ---------------------------------
 
 
 def _placeholder(active: str, title: str, task: str):
     return render("placeholder.html", active=active, title=title, task=task)
-
-
-@bp.get("/capture")
-def capture():
-    return _placeholder("capture", "Capture", "10.8")
 
 
 @bp.get("/settings")

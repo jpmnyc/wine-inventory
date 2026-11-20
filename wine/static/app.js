@@ -50,6 +50,30 @@ export function flash(message) {
   box.replaceChildren(p);
 }
 
+// --- label photos -----------------------------------------------------------------------
+
+const LONG_EDGE = 1600;  // DESIGN.md: photos resized client-side before upload
+const JPEG_QUALITY = 0.85;
+
+/** A JPEG no longer than LONG_EDGE on its long side, or null if the browser
+ *  can't decode the image (e.g. HEIC outside Safari): the server handles those. */
+export async function resizePhoto(file) {
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    return null;
+  }
+  const scale = Math.min(1, LONG_EDGE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY));
+  return blob && new File([blob], "label.jpg", { type: "image/jpeg" });
+}
+
 // GET forms (the Cellar search) leave unset fields out of the URL:
 // "/wines?q=ridge", not "/wines?q=ridge&country=&grape=".
 document.addEventListener("htmx:configRequest", (event) => {

@@ -17,9 +17,9 @@ end of task 7.2.
 
 | | |
 |---|---|
-| Done | Tasks **0.1 – 8.3**, **9.1 – 9.3**, **10.1 – 10.7** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`, last on 2026-11-19 through 10.7, checked on an iPhone; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
+| Done | Tasks **0.1 – 8.3**, **9.1 – 9.3**, **10.1 – 10.8** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`, last on 2026-11-19 through 10.7, checked on an iPhone; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
 | Remaining | Household access (`DEPLOY.md` §11; `wine.patrickmahoney.com` redirect done); off-site Hyper Backup (skipped for now, §9); then Phase 9 (backend additions for the UI) and Phase 10 (UI) in `TASKS.md`. UI designed 2026-11-16: `DESIGN.md` "User Interface". |
-| Tests | 803 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
+| Tests | 816 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
 | Repo | Private GitHub repo `jpmnyc/wine-inventory`, branch `main`. |
 | Tags | One annotated tag per task: `task-0.1` … `task-8.3` (no `task-4.2`; see 3.2). |
 | Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings → `0007` tasting date nullable → `0008` captures → `0009` stock counts. |
@@ -127,7 +127,8 @@ wine/
                    display.py filters; flashed messages show in base.html's #flash
   templates/       base.html (top tabs / phone bottom bar), pages, `_*.html` partials
   static/          app.css (light/dark tokens), app.js (`api()` for camera/upload
-                   flows), manifest.json + icons, vendor/htmx
+                   flows), capture.js (10.8), manifest.json + icons,
+                   vendor/htmx, vendor/zxing-wasm-3.1.6 (barcode reader)
   backup.py, integrity.py, alerts.py, maintenance.py, mail.py
                    maintenance commands, runnable without Flask
   maintenance_page.py  stdlib-only 503 server used when the startup check fails
@@ -309,6 +310,16 @@ timestamps ISO UTC with `Z`; state-changing requests without a JSON body send
   `/ocr/label` at once so the text is beside the form while typing. The photo
   is attached after the wine commits; if it can't be read, the wine is still
   saved and a warning is flashed.
+- **Capture reads the barcode on the phone, from the photo** (10.8):
+  zxing-wasm 3.1.6 (ZXing C++ as WebAssembly, reader-only ES build + 1 MB
+  wasm, MIT) is vendored and loaded on the first photo, with `locateFile`
+  pointed at our copy instead of its default CDN. Chosen over the pure-JS
+  `@zxing/library` port for still photos, and because iOS Safari has no
+  `BarcodeDetector`. EAN-13/8 and UPC-A/E only. It tries the resized photo,
+  then the original; no barcode (or no reader) is fine, the field stays empty.
+  Save is disabled while a photo is being prepared. `POST /capture` errors go
+  to `#flash` so the form and its chosen photo survive. Location is shared
+  with the Add form's remembered one; bottles carry over until Save and finish.
 
 ### Backup & integrity
 - Backups are SQLite online-backup copies, integrity-checked, hashed, recorded
@@ -454,6 +465,18 @@ Things that cost time or would have bitten in production — worth remembering.
   "placed" check saw no missing bottle. `_append_change` sets both.
 - **`.rack` is the Locations rack card** (10.6), and it's global: a
   `class="rack"` anywhere else gets its border (10.7's phone view did).
+- **`.stepper` is the Locations count control** (10.6), global like `.rack`:
+  10.8's bottle stepper first reused the name and got its border (and would
+  have restyled Locations). It's `.bottle-stepper`.
+- **The phone bottom bar covered the end of every page** (found in 10.8):
+  `main { padding: … }` came after the media query's `padding-bottom`, so the
+  room for the bar was overridden; 10.7's pages were just short enough not to
+  show it. The phone rule now follows the general one.
+- **`app.js` ran twice on pages with their own script** (found in 10.8):
+  base.html loads `app.js?v=…` but `wine_form.js` / `capture.js` import
+  `./app.js`, a different URL and so a second module, doubling every
+  listener. An import map in base.html points `/static/app.js` at the
+  versioned URL.
 - **htmx logs every 4xx as a console error** (10.4), including the deliberate
   409 "you already have this wine" and 422 form re-renders. Not a bug.
 

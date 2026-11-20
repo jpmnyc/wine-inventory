@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_fields.html" import field, unit_select %}
+{% block scripts %}<script src="{{ static_url('capture.js') }}" type="module"></script>{% endblock %}
+{% block content %}
+<section class="page phone-capture">
+  <h1>Capture</h1>
+  {#- Errors land in #flash and leave the form alone, so the photo survives. -#}
+  <form id="capture-form" class="form capture-form" method="post" action="{{ url_for('pages.save_capture') }}"
+        enctype="multipart/form-data" hx-post="{{ url_for('pages.save_capture') }}" hx-encoding="multipart/form-data"
+        hx-disabled-elt="find button">
+    <label class="capture-shot" id="capture-shot">
+      <img id="capture-preview" alt="Label photo" hidden>
+      <span class="capture-prompt" id="capture-prompt">Take a photo of the front label</span>
+      <input type="file" name="photo" id="capture-photo" accept="image/*" capture="environment" class="visually-hidden">
+    </label>
+    <p class="muted small capture-status" id="capture-status" aria-live="polite"></p>
+    <input type="hidden" name="barcode" id="capture-barcode">
+
+    <div class="field">
+      <span id="l-quantity">Bottles</span>
+      <div class="bottle-stepper">
+        <button type="button" class="button" data-step="-1" aria-label="One bottle fewer">−</button>
+        <input type="number" name="quantity" id="f-quantity" value="{{ values.quantity }}" min="1" max="9999"
+               inputmode="numeric" aria-labelledby="l-quantity">
+        <button type="button" class="button" data-step="1" aria-label="One bottle more">+</button>
+      </div>
+    </div>
+    <div class="capture-where">
+      {{ unit_select(values, errors, storage_units) }}
+      {% call field("rack_number", "Rack", values, errors, class="short") %} maxlength="50"{% endcall %}
+    </div>
+    {% call field("note", "Note", values, errors, hint="(optional)") %} maxlength="500" placeholder="e.g. Chambers St, $29"{% endcall %}
+
+    <div class="capture-actions">
+      <button class="button primary big" type="submit" name="then" value="next">Save, next bottle</button>
+      <button class="button big" type="submit" name="then" value="finish">Save and finish</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

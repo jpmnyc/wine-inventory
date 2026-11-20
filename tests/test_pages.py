@@ -218,6 +218,14 @@ def test_static_urls_are_versioned(auth_client):
     assert "/static/app.css?v=" in text(auth_client.get("/"))
 
 
+def test_page_scripts_share_one_app_js(auth_client):
+    """capture.js and wine_form.js import "./app.js": the import map points it at
+    the versioned URL, so it isn't loaded (and its listeners added) twice."""
+    body = text(auth_client.get("/capture"))
+    (versioned,) = set(re.findall(r"/static/app\.js\?v=\d+", body))
+    assert f'{{"imports": {{"/static/app.js": "{versioned}"}}}}' in body
+
+
 # --- errors on pages ---------------------------------------------------------------------
 
 

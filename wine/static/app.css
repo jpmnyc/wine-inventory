@@ -106,12 +106,14 @@ table, .num { font-variant-numeric: tabular-nums; }
   }
   .bottombar a[aria-current="page"] { color: var(--accent); font-weight: 600; }
   .bottombar a:hover { text-decoration: none; }
-  main { padding-bottom: calc(var(--bottombar-h) + env(safe-area-inset-bottom) + 1rem); }
 }
 
 /* --- page body ------------------------------------------------------------------ */
 
 main { padding: 1.25rem var(--gutter); max-width: 1280px; margin: 0 auto; }
+@media (max-width: 700px) {  /* after the rule above, so it wins: room for the bottom bar */
+  main { padding-bottom: calc(var(--bottombar-h) + env(safe-area-inset-bottom) + 1rem); }
+}
 .page.narrow, .page.login { max-width: 28rem; }
 .page.login { margin: 12vh auto 0; }
 
@@ -580,3 +582,22 @@ button.phone-loc:hover, button.phone-loc:focus-visible { border-color: var(--acc
   padding: .7rem .8rem; border: 1px solid var(--line); border-radius: 10px;
 }
 .phone-undo { margin-top: .25rem; }
+
+/* --- Capture on the phone (10.8) ------------------------------------------------------ */
+.phone-capture { max-width: 34rem; margin: 0 auto; }
+.phone-capture h1 { margin-top: 0; }
+.capture-form { gap: .9rem; }
+.capture-shot {
+  display: grid; place-items: center; min-height: 11rem; padding: .5rem; cursor: pointer;
+  border: 1.5px dashed var(--line); border-radius: 12px; background: var(--surface);
+  color: var(--accent); font-weight: 600; text-align: center;
+}
+.capture-shot:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.capture-shot img { max-width: 100%; max-height: 45vh; border-radius: 8px; }
+.capture-shot img:not([hidden]) + .capture-prompt { font-weight: 400; font-size: .85rem; color: var(--muted); margin-top: .4rem; }
+.capture-status { margin: -.4rem 0 0; min-height: 1.2em; }
+.bottle-stepper { display: grid; grid-template-columns: 3.25rem 5rem 3.25rem; gap: .5rem; }
+.bottle-stepper .button { justify-self: stretch; padding: 0; font-size: 1.4rem; }
+.bottle-stepper input { text-align: center; font-size: 1.1rem; }
+.capture-where { display: grid; grid-template-columns: minmax(0, 1fr) 6.5rem; gap: .75rem; }
+.capture-actions { display: flex; flex-direction: column; gap: .5rem; margin-top: .25rem; }

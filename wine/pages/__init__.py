@@ -22,6 +22,7 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 # The views register themselves on `bp`.
 from wine.pages import (  # noqa: E402, F401
     account,
+    capture,
     cellar,
     display,
     inbox,
