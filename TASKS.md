@@ -686,8 +686,8 @@ any order once the phase's first task is complete.
   (half-star rating as ten radios, CSS only; note; Done, or Undo, which
   deletes the tasting and puts the bottle back). Recently opened = the last
   five wines a bottle was taken from. Search lists wines with bottles left.
-  Checked in headless Chrome as an iPhone; the real-iPhone check comes with
-  the next deploy.
+  Checked in headless Chrome as an iPhone, then on a real iPhone over
+  Tailscale after the 2026-11-19 deploy.
 
 ### [ ] 10.8 Phone: Capture
 - `/capture`: camera input, client-side resize, barcode read from the photo
