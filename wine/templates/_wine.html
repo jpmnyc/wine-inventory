@@ -48,6 +48,8 @@
         <div class="where">
           <strong>{{ lot.storage_unit.name if lot.storage_unit else "No location" }}</strong>
           {%- if lot.rack_number %} · rack {{ lot.rack_number }}{% endif %}
+          <button class="link-button" hx-get="{{ url_for('pages.edit_lot', wine_id=wine.id, lot_id=lot.id) }}"
+                  hx-target="#add-bottles" hx-swap="innerHTML">Edit</button>
           <div class="muted small">
             {{- [
                   lot.purchase_price_cents|money ~ " each" if lot.purchase_price_cents else "",

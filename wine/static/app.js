@@ -184,8 +184,8 @@ document.addEventListener("htmx:beforeRequest", (event) => {
   if (event.detail.target?.id === "results" && event.detail.elt.id !== "results") closePanel();
 });
 
-// Cancel on an inline form (Add bottles in a wine's page or panel): put the
-// button back. On its own page, go back to the wine.
+// Cancel on an inline form (Add bottles or edit a lot in a wine's page or
+// panel): put the button back. On its own page, go back to the wine.
 document.addEventListener("click", (event) => {
   const cancel = event.target.closest?.("[data-cancel-form]");
   if (!cancel) return;

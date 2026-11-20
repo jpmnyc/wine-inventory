@@ -1,4 +1,5 @@
-"""Add wine (`/wines/new`), edit wine (`/wines/<id>/edit`) and add bottles to a wine.
+"""Add wine (`/wines/new`), edit wine (`/wines/<id>/edit`), and add or edit a
+wine's bottles (lots).
 
 One form for adding and editing. Adding also takes the first bottles (a new
 lot), and offers "add bottles to that wine" when the producer and vintage are
@@ -17,7 +18,8 @@ from werkzeug.datastructures import MultiDict
 
 from wine.db import get_session
 from wine.errors import APIError
-from wine.models import StorageUnit, WineType
+from wine.exceptions import NotFoundError
+from wine.models import BottleLot, StorageUnit, WineType
 from wine.pages import bp
 from wine.pages.common import render
 from wine.pages.wine import CELLAR_CHANGED, _wine_page
@@ -314,7 +316,7 @@ def create_lot(wine_id: int):
     if errors:
         if from_add_form:  # the fields are the Add form's; say what's wrong up top
             raise APIError(400, "validation_error", " ".join(errors.values()))
-        context = _form_context(wine=wine, values=request.form, errors=errors)
+        context = _form_context(title="Add bottles", wine=wine, values=request.form, errors=errors)
         return render("lot_form.html", "_lot_form.html", 422, **context)
 
     _remember_location(lot)
@@ -323,4 +325,67 @@ def create_lot(wine_id: int):
         flash(message)
         return _redirect(url_for("pages.wine_detail", wine_id=wine_id))
     body, status, headers = _wine_page(wine_id, headers=CELLAR_CHANGED, message=message)
+    return body, status, {**headers, "HX-Retarget": "#wine", "HX-Reswap": "outerHTML"}
+
+
+# --- edit a lot (move it, correct its count or price) ---------------------------------------------
+
+
+def _lot_of(wine_id: int, lot_id: int) -> BottleLot:
+    lot = lot_svc.get_lot(get_session(), lot_id)
+    if lot.wine_id != wine_id:
+        raise NotFoundError("lot", lot_id)
+    return lot
+
+
+def _lot_values(lot: BottleLot) -> MultiDict:
+    cents = lot.purchase_price_cents
+    return MultiDict(
+        {
+            "quantity": str(lot.quantity),
+            "storage_unit_id": str(lot.storage_unit_id or ""),
+            "rack_number": lot.rack_number or "",
+            "price": "" if cents is None else f"{cents // 100}.{cents % 100:02d}",
+            "purchase_date": lot.purchase_date.isoformat() if lot.purchase_date else "",
+            "purchase_source": lot.purchase_source or "",
+        }
+    )
+
+
+@bp.get("/wines/<int:wine_id>/lots/<int:lot_id>/edit")
+def edit_lot(wine_id: int, lot_id: int):
+    wine = wine_svc.get_wine(get_session(), wine_id)
+    lot = _lot_of(wine_id, lot_id)
+    return render(
+        "lot_form.html",
+        "_lot_form.html",
+        **_form_context(
+            active="cellar", title="Edit bottles", wine=wine, lot=lot, values=_lot_values(lot)
+        ),
+    )
+
+
+@bp.post("/wines/<int:wine_id>/lots/<int:lot_id>/edit")
+def update_lot(wine_id: int, lot_id: int):
+    """Every field is on the form, so a blank one clears it (e.g. no location)."""
+    db = get_session()
+    wine = wine_svc.get_wine(db, wine_id)
+    lot = _lot_of(wine_id, lot_id)
+    fields, errors = parse_lot(request.form)
+    if not errors:
+        try:
+            lot_svc.update_lot(db, lot_id, fields)
+        except ValidationError as exc:
+            db.rollback()
+            errors = _model_error(exc)
+    if errors:
+        context = _form_context(
+            title="Edit bottles", wine=wine, lot=lot, values=request.form, errors=errors
+        )
+        return render("lot_form.html", "_lot_form.html", 422, **context)
+
+    if request.headers.get("HX-Target") != "edit-lot-form":
+        flash("Saved.")
+        return _redirect(url_for("pages.wine_detail", wine_id=wine_id))
+    body, status, headers = _wine_page(wine_id, headers=CELLAR_CHANGED, message="Saved.")
     return body, status, {**headers, "HX-Retarget": "#wine", "HX-Reswap": "outerHTML"}

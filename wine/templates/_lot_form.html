@@ -1,12 +1,18 @@
-{#- New bottles (a lot) for an existing wine. In the wine's page or panel it
-    replaces the wine on success (HX-Retarget) and itself on errors. -#}
+{#- New bottles (a lot) for an existing wine, or an existing lot (`lot`) to
+    edit. In the wine's page or panel it replaces the wine on success
+    (HX-Retarget) and itself on errors. -#}
 {% from "_fields.html" import lot_fields %}
-<form id="add-bottles-form" class="form lot-form" method="post" action="{{ url_for('pages.create_lot', wine_id=wine.id) }}"
-      hx-post="{{ url_for('pages.create_lot', wine_id=wine.id) }}" hx-target="this" hx-swap="outerHTML">
-  <div class="grid">{{ lot_fields(values, errors, storage_units) }}</div>
+{% if lot %}
+{% set form_id, action, submit = "edit-lot-form", url_for('pages.update_lot', wine_id=wine.id, lot_id=lot.id), "Save" %}
+{% else %}
+{% set form_id, action, submit = "add-bottles-form", url_for('pages.create_lot', wine_id=wine.id), "Add bottles" %}
+{% endif %}
+<form id="{{ form_id }}" class="form lot-form" method="post" action="{{ action }}"
+      hx-post="{{ action }}" hx-target="this" hx-swap="outerHTML">
+  <div class="grid">{{ lot_fields(values, errors, storage_units, min_quantity=0 if lot else 1) }}</div>
   <datalist id="dl-sources">{% for s in suggestions.sources %}<option value="{{ s }}">{% endfor %}</datalist>
   <div class="form-actions">
-    <button class="button primary" type="submit">Add bottles</button>
+    <button class="button primary" type="submit">{{ submit }}</button>
     <button class="button" type="button" data-cancel-form>Cancel</button>
   </div>
 </form>

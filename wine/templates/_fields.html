@@ -23,8 +23,8 @@
 </label>
 {%- endmacro %}
 
-{% macro lot_fields(values, errors, storage_units) -%}
-{% call field("quantity", "Bottles", values, errors, type="number", class="short") %} min="1" max="9999" required{% endcall %}
+{% macro lot_fields(values, errors, storage_units, min_quantity=1) -%}
+{% call field("quantity", "Bottles", values, errors, type="number", class="short") %} min="{{ min_quantity }}" max="9999" required{% endcall %}
 {{ unit_select(values, errors, storage_units) }}
 {% call field("rack_number", "Rack", values, errors, class="short") %} maxlength="50"{% endcall %}
 {% call field("price", "Price per bottle", values, errors, class="short") %} inputmode="decimal" placeholder="$"{% endcall %}

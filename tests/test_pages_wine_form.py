@@ -329,6 +329,74 @@ def test_wine_page_offers_add_bottles_and_edit(auth_client, cellar):
     assert f'href="/wines/{cellar["ridge"]}/edit"' in body
 
 
+# --- edit a lot ----------------------------------------------------------------------------------
+
+
+def _lot(session, wine_id):
+    session.expire_all()
+    return session.get(Wine, wine_id).lots[0]
+
+
+def test_wine_page_offers_edit_per_lot(auth_client, session, cellar):
+    lot = _lot(session, cellar["ridge"])
+    body = text(auth_client.get(f"/wines/{cellar['ridge']}"))
+    assert f'hx-get="/wines/{cellar["ridge"]}/lots/{lot.id}/edit"' in body
+
+
+def test_edit_lot_form_is_prefilled(auth_client, session, cellar):
+    lot = _lot(session, cellar["ridge"])
+    lot.purchase_price_cents, lot.purchase_date = 4505, date(2026, 1, 2)
+    session.commit()
+    body = text(auth_client.get(f"/wines/{cellar['ridge']}/lots/{lot.id}/edit", headers=HTMX))
+    assert body.lstrip().startswith('<form id="edit-lot-form"')
+    assert 'name="quantity" id="f-quantity" value="2"' in body and 'min="0"' in body
+    assert f'<option value="{cellar["fridge"]}" selected>' in body
+    assert 'value="3"' in body and 'value="45.05"' in body and 'value="2026-01-02"' in body
+
+
+def test_edit_lot_moves_it_and_rerenders_the_wine(auth_client, session, cellar):
+    lot = _lot(session, cellar["ridge"])
+    resp = auth_client.post(
+        f"/wines/{cellar['ridge']}/lots/{lot.id}/edit",
+        data={"quantity": "2", "storage_unit_id": "", "rack_number": ""},
+        headers={**HTMX, "HX-Target": "edit-lot-form"},
+    )
+    assert resp.status_code == 200
+    assert resp.headers["HX-Retarget"] == "#wine" and resp.headers["HX-Trigger"] == "cellar-changed"
+    assert "Saved." in text(resp)
+    lot = _lot(session, cellar["ridge"])
+    assert (lot.storage_unit_id, lot.rack_number) == (None, None)
+
+    auth_client.post(
+        f"/wines/{cellar['ridge']}/lots/{lot.id}/edit",
+        data={"quantity": "0", "storage_unit_id": str(cellar["fridge"]), "rack_number": "B2"},
+        headers={**HTMX, "HX-Target": "edit-lot-form"},
+    )
+    lot = _lot(session, cellar["ridge"])
+    assert (lot.quantity, lot.storage_unit_id, lot.rack_number) == (0, cellar["fridge"], "B2")
+
+
+def test_edit_lot_errors_rerender_the_form(auth_client, session, cellar):
+    lot = _lot(session, cellar["ridge"])
+    resp = auth_client.post(
+        f"/wines/{cellar['ridge']}/lots/{lot.id}/edit",
+        data={"quantity": "-1", "price": "abc"},
+        headers={**HTMX, "HX-Target": "edit-lot-form"},
+    )
+    assert resp.status_code == 422
+    body = text(resp)
+    assert body.lstrip().startswith('<form id="edit-lot-form"') and "Enter a price" in body
+    assert _lot(session, cellar["ridge"]).quantity == 2
+
+
+def test_edit_lot_of_another_wine_is_not_found(auth_client, session, cellar):
+    lot = _lot(session, cellar["ridge"])
+    other = Wine(country="Italy", producer="Other", wine_type="red")
+    session.add(other)
+    session.commit()
+    assert auth_client.get(f"/wines/{other.id}/lots/{lot.id}/edit", headers=HTMX).status_code == 404
+
+
 @pytest.mark.parametrize(
     ("raw", "cents"),
     [("45", 4500), ("$45.50", 4550), ("1,200", 120000), (" 9.9 ", 990), ("", None), ("0", 0)],
