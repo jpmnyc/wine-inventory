@@ -175,7 +175,8 @@ def form_suggestions(session: Session) -> dict[str, Any]:
     """Values already used, offered as you type so spellings stay consistent.
 
     Regions come with the countries they've been used with, keyed by the
-    folded country name, so the form can offer only that country's regions.
+    folded country name, so the form can offer only that country's regions;
+    wine names likewise with their producers.
     """
 
     def used(column) -> list[str]:
@@ -196,10 +197,23 @@ def form_suggestions(session: Session) -> dict[str, Any]:
         if region not in regions:
             regions.append(region)
 
+    names_by_producer: dict[str, list[str]] = {}
+    pairs = session.execute(
+        select(Wine.producer, Wine.wine_name)
+        .where(Wine.wine_name.is_not(None))
+        .distinct()
+        .order_by(Wine.wine_name.collate("NOCASE"))
+    )
+    for producer, name in pairs:
+        names = names_by_producer.setdefault(fold(producer), [])
+        if name not in names:
+            names.append(name)
+
     return {
         "producers": used(Wine.producer),
         "countries": used(Wine.country),
         "regions_by_country": regions_by_country,
+        "names_by_producer": names_by_producer,
         "sources": used(BottleLot.purchase_source),
         "varietals": used(Varietal.name),
     }

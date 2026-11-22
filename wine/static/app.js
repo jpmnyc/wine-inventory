@@ -199,3 +199,168 @@ document.addEventListener("click", (event) => {
   const close = event.target.closest?.("[data-close-picker]");
   if (close) close.closest(".found-picker").parentElement.replaceChildren();
 });
+
+// --- drop-down fields --------------------------------------------------------------
+// <input data-combo="dl-producers">: a pick-list of the values in that
+// <datalist> (filled by the server, or swapped by page code such as the regions
+// of a country), narrowed as you type, ignoring case and accents, with a last
+// row "Add …" when what's typed is new. Typing anything stays allowed. Not the
+// browser's own datalist UI: Safari on iPhone and iPad only shows that as small
+// chips above the keyboard.
+
+const foldText = (text) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim();
+const COMBO_MAX = 60;  // rows shown at once; typing narrows the rest
+
+const combo = { input: null, list: null, items: [], active: -1 };
+
+function comboOptions(input) {
+  const source = document.getElementById(input.dataset.combo);
+  return source ? [...source.options].map((o) => o.value).filter(Boolean) : [];
+}
+
+/** Options matching what's typed: starting with it first, then containing it. */
+function comboMatches(input) {
+  const query = foldText(input.value);
+  const all = comboOptions(input);
+  if (!query) return { items: all, exact: false };
+  const starts = [], contains = [];
+  let exact = false;
+  for (const value of all) {
+    const folded = foldText(value);
+    if (folded === query) exact = true;
+    if (folded.startsWith(query)) starts.push(value);
+    else if (folded.includes(query)) contains.push(value);
+  }
+  return { items: [...starts, ...contains], exact };
+}
+
+function comboClose() {
+  if (!combo.input) return;
+  combo.input.setAttribute("aria-expanded", "false");
+  combo.input.removeAttribute("aria-activedescendant");
+  combo.list?.remove();
+  combo.input = combo.list = null;
+  combo.items = [];
+  combo.active = -1;
+}
+
+function comboRender(input) {
+  const { items, exact } = comboMatches(input);
+  const typed = input.value.trim();
+  combo.items = items.slice(0, COMBO_MAX).map((value) => ({ value, add: false }));
+  if (typed && !exact) combo.items.push({ value: typed, add: true });
+  if (!combo.items.length) {
+    comboClose();
+    return;
+  }
+  if (combo.input !== input) {
+    comboClose();
+    combo.input = input;
+    combo.list = document.createElement("ul");
+    combo.list.className = "combo-list";
+    combo.list.id = `${input.id || "combo"}-list`;
+    combo.list.setAttribute("role", "listbox");
+    // Absolutely placed under the input, inside its own container (which
+    // .combo-host makes the positioning parent), so it scrolls with the form.
+    const host = input.parentElement;
+    host.classList.add("combo-host");
+    host.append(combo.list);
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-autocomplete", "list");
+    input.setAttribute("aria-controls", combo.list.id);
+  }
+  combo.list.style.left = `${input.offsetLeft}px`;
+  combo.list.style.top = `${input.offsetTop + input.offsetHeight + 2}px`;
+  combo.list.style.width = `${input.offsetWidth}px`;
+  combo.active = -1;
+  combo.list.replaceChildren(...combo.items.map((item, i) => {
+    const li = document.createElement("li");
+    li.id = `${combo.list.id}-${i}`;
+    li.setAttribute("role", "option");
+    li.dataset.index = i;
+    if (item.add) {
+      li.className = "combo-add";
+      li.textContent = `Add “${item.value}”`;
+    } else {
+      li.textContent = item.value;
+    }
+    return li;
+  }));
+  input.setAttribute("aria-expanded", "true");
+}
+
+function comboHighlight(index) {
+  combo.active = index;
+  [...combo.list.children].forEach((li, i) => li.classList.toggle("active", i === index));
+  const li = combo.list.children[index];
+  if (li) {
+    combo.input.setAttribute("aria-activedescendant", li.id);
+    li.scrollIntoView({ block: "nearest" });
+  }
+}
+
+function comboPick(index) {
+  const input = combo.input;
+  const item = combo.items[index];
+  comboClose();
+  if (!input || !item) return;
+  input.value = item.value;
+  // Page code listens for these (regions follow the country, wine names
+  // follow the producer, the "you already have this" hint).
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+document.addEventListener("focusin", (event) => {
+  const input = event.target.closest?.("input[data-combo]");
+  if (input && !input.disabled) comboRender(input);
+});
+document.addEventListener("click", (event) => {
+  const input = event.target.closest?.("input[data-combo]");
+  if (input && !input.disabled && combo.input !== input) comboRender(input);
+});
+document.addEventListener("input", (event) => {
+  const input = event.target.closest?.("input[data-combo]");
+  if (input && event.isTrusted) comboRender(input);
+});
+document.addEventListener("focusout", (event) => {
+  if (event.target === combo.input) comboClose();
+});
+// Choosing a row mustn't take the focus from the input (that would close the
+// list before the click lands).
+document.addEventListener("pointerdown", (event) => {
+  if (event.target.closest?.(".combo-list")) event.preventDefault();
+});
+document.addEventListener("click", (event) => {
+  const li = event.target.closest?.(".combo-list [role=option]");
+  if (!li) return;
+  // The list sits inside the field's <label>: without this the label would
+  // pass the click on to the input, which opens the list again.
+  event.preventDefault();
+  comboPick(Number(li.dataset.index));
+});
+// Capture phase: an open list gets ↑/↓/Enter/Escape before the page's own keys
+// (Escape would otherwise also close the Cellar's side panel).
+document.addEventListener("keydown", (event) => {
+  if (!combo.input || event.target !== combo.input) return;
+  const last = combo.items.length - 1;
+  if (event.key === "ArrowDown") {
+    comboHighlight(combo.active >= last ? 0 : combo.active + 1);
+  } else if (event.key === "ArrowUp") {
+    comboHighlight(combo.active <= 0 ? last : combo.active - 1);
+  } else if (event.key === "Enter" && combo.active >= 0) {
+    comboPick(combo.active);  // picks instead of submitting the form
+  } else if (event.key === "Escape") {
+    comboClose();
+  } else {
+    if (event.key === "Tab") comboClose();
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+// The form being replaced (htmx) takes the list with it. Other swaps (the
+// "you already have this" hint under the producer) leave it open.
+document.addEventListener("htmx:beforeSwap", (event) => {
+  if (combo.input && event.detail.target?.contains(combo.input)) comboClose();
+});

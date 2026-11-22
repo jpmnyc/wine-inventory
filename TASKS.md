@@ -756,3 +756,25 @@ any order once the phase's first task is complete.
   Producer spellings group exact `normalize` matches only (typos show up as
   wine duplicates instead); the default is the most used, then the fullest.
   Checked in headless Chrome at laptop and 390px widths.
+
+### [x] 11.2 Drop-down fields
+- Producer, wine name, country, region, grapes and source (From) offer a
+  pick-list of values already used and still accept new ones. The wine name
+  lists the names already used with the producer entered.
+- **Done when:** on an iPhone or iPad the list shows under the field when it's
+  tapped, narrows as you type, and a new value can still be typed.
+- Settled in 11.2: one drop-down in `app.js` for any `<input data-combo="dl-…">`
+  (delegated listeners, so forms swapped in by htmx work as they arrive). Its
+  values come from the server-rendered `<datalist>`, which page code may swap
+  (regions by country, and now wine names by producer: `names_by_producer`
+  in `form_suggestions`, keyed by folded producer). The browser's own datalist
+  UI isn't used: Safari on iPhone and iPad only shows it as chips above the
+  keyboard. Matching ignores case and accents; values starting with what's
+  typed come first, then ones containing it (60 shown at most); a last row
+  "Add “…”" when the text is new. Tap or ↑/↓ + Enter picks (Enter doesn't
+  submit the form while a row is highlighted), Escape or Tab closes; a pick
+  fires input + change so the region list, the name list and the "you already
+  have this" hint follow. The list sits inside the field's container, so it
+  scrolls with the form. Checked in headless Chrome at iPhone width over the
+  DevTools protocol: filter, tap and keyboard picks, names following the
+  producer, regions following the country, a new grape row, a new source.

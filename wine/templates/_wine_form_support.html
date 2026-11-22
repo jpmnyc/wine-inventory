@@ -1,19 +1,24 @@
-{#- What _wine_form.html needs beside it on the page: suggestion lists, the
-    regions per country and the grape row template (wine_form.js). -#}
+{#- What _wine_form.html needs beside it on the page: suggestion lists (for
+    the drop-down fields, app.js), the regions per country, the wine names per
+    producer and the grape row template (wine_form.js). -#}
   {% set country = (values.get('country') or '')|trim %}
+  {% set producer = (values.get('producer') or '')|trim %}
   {% for id, items in [
       ("dl-producers", suggestions.producers), ("dl-countries", suggestions.countries),
       ("dl-regions", suggestions.regions_by_country.get(fold(country), [])),
+      ("dl-names", suggestions.names_by_producer.get(fold(producer), [])),
       ("dl-sources", suggestions.sources),
       ("dl-varietals", suggestions.varietals),
   ] %}
   <datalist id="{{ id }}">{% for item in items %}<option value="{{ item }}">{% endfor %}</datalist>
   {% endfor %}
-  {#- wine_form.js swaps the region suggestions as the country changes. -#}
+  {#- wine_form.js swaps the region suggestions as the country changes, and
+      the wine names as the producer does. -#}
   <script type="application/json" id="regions-data">{{ suggestions.regions_by_country|tojson }}</script>
+  <script type="application/json" id="names-data">{{ suggestions.names_by_producer|tojson }}</script>
   <template id="blend-row">
     <div class="blend-row">
-      <input name="grape" list="dl-varietals" placeholder="Grape" aria-label="Grape" maxlength="100">
+      <input name="grape" data-combo="dl-varietals" autocomplete="off" placeholder="Grape" aria-label="Grape" maxlength="100">
       <input name="percentage" type="number" min="0" max="100" step="0.1" placeholder="%" aria-label="Percent">
       <button type="button" class="link-button" data-remove-row aria-label="Remove grape">✕</button>
     </div>

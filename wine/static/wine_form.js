@@ -104,7 +104,7 @@ async function lookUpBarcode() {
   fillIfEmpty("wine_name", result.name);
 }
 
-// --- region follows the country --------------------------------------------------------
+// --- region follows the country, wine name the producer ------------------------------
 
 /** Like the server's fold(): ignore case and accents. */
 const fold = (text) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim();
@@ -120,14 +120,21 @@ function showRegionsFor(country) {
   region.placeholder = region.disabled ? "Enter the country first" : "";
 }
 
+/** The wine names already used with this producer. */
+function showNamesFor(producer) {
+  const byProducer = JSON.parse($("names-data").textContent);
+  const names = byProducer[fold(producer)] ?? [];
+  $("dl-names").replaceChildren(...names.map((name) => new Option(name)));
+}
+
 // Delegated: the form is swapped out when it re-renders after an error.
-document.addEventListener("input", (event) => {
-  if (event.target.id === "f-country") showRegionsFor(event.target.value);
-});
-// Filled by code (e.g. a barcode lookup) rather than typed.
-document.addEventListener("change", (event) => {
-  if (event.target.id === "f-country") showRegionsFor(event.target.value);
-});
+// "change" too: filled by code (a barcode lookup, a drop-down pick) rather than typed.
+for (const type of ["input", "change"]) {
+  document.addEventListener(type, (event) => {
+    if (event.target.id === "f-country") showRegionsFor(event.target.value);
+    if (event.target.id === "f-producer") showNamesFor(event.target.value);
+  });
+}
 
 // --- grape rows --------------------------------------------------------------------------
 

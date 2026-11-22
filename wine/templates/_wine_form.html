@@ -24,10 +24,11 @@
   <fieldset>
     <legend>Wine</legend>
     <div class="grid">
-      {% call field("producer", "Producer", values, errors, class="wide") %} list="dl-producers" required maxlength="200"
+      {% call field("producer", "Producer", values, errors, class="wide") %} data-combo="dl-producers" autocomplete="off" required maxlength="200"
         {%- if live_hint %} hx-get="{{ url_for('pages.similar_wines') }}" hx-trigger="change, keyup changed delay:400ms"
         hx-target="#similar-hint" hx-swap="innerHTML" hx-include="#f-vintage"{% endif %}{% endcall %}
-      {% call field("wine_name", "Wine", values, errors, class="wide", hint="(cuvée, vineyard)") %} maxlength="200"{% endcall %}
+      {#- Offers the names already used with this producer (wine_form.js). -#}
+      {% call field("wine_name", "Wine", values, errors, class="wide", hint="(cuvée, vineyard)") %} data-combo="dl-names" autocomplete="off" maxlength="200"{% endcall %}
       {% call field("vintage", "Vintage", values, errors, type="number", class="short", hint="(blank = NV)") %} min="1800" max="2200"
         {%- if live_hint %} hx-get="{{ url_for('pages.similar_wines') }}" hx-trigger="change"
         hx-target="#similar-hint" hx-swap="innerHTML" hx-include="#f-producer"{% endif %}{% endcall %}
@@ -41,9 +42,9 @@
         </select>
         {% if errors.wine_type %}<small class="error" id="e-wine_type">{{ errors.wine_type }}</small>{% endif %}
       </label>
-      {% call field("country", "Country", values, errors) %} list="dl-countries" required maxlength="100"{% endcall %}
+      {% call field("country", "Country", values, errors) %} data-combo="dl-countries" autocomplete="off" required maxlength="100"{% endcall %}
       {#- Regions belong to a country: disabled (so not sent) until one is entered. -#}
-      {% call field("region", "Region", values, errors) %} list="dl-regions" maxlength="100"
+      {% call field("region", "Region", values, errors) %} data-combo="dl-regions" autocomplete="off" maxlength="100"
         {%- if not has_country %} disabled placeholder="Enter the country first"{% endif %}{% endcall %}
     </div>
     {% if live_hint %}<div id="similar-hint" aria-live="polite"></div>{% endif %}
@@ -55,7 +56,7 @@
         {% set pcts = values.getlist('percentage') %}
         {% for name in (grapes or [""]) %}
         <div class="blend-row">
-          <input name="grape" list="dl-varietals" placeholder="Grape" aria-label="Grape" maxlength="100" value="{{ name }}">
+          <input name="grape" data-combo="dl-varietals" autocomplete="off" placeholder="Grape" aria-label="Grape" maxlength="100" value="{{ name }}">
           <input name="percentage" type="number" min="0" max="100" step="0.1" placeholder="%" aria-label="Percent"
                  value="{{ pcts[loop.index0] if loop.index0 < pcts|length else '' }}">
           <button type="button" class="link-button" data-remove-row aria-label="Remove grape">✕</button>

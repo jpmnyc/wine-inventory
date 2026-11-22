@@ -448,3 +448,44 @@ def test_region_suggestions_follow_the_country(auth_client, session, cellar):
     session.get(Wine, cellar["ridge"]).country = "Chile"
     session.commit()
     assert regions(text(auth_client.get(f"/wines/{cellar['ridge']}/edit"))) == []
+
+
+def test_wine_name_suggestions_follow_the_producer(auth_client, session, cellar):
+    session.add_all(
+        [
+            Wine(producer="Ridge", wine_name="Monte Bello", wine_type="red", country="USA"),
+            Wine(producer="ridge", wine_name="Lytton Springs", wine_type="red", country="USA"),
+            Wine(producer="Ridge", wine_name="Monte Bello", wine_type="red", country="USA"),
+            Wine(producer="Kistler", wine_name="Les Noisetiers", wine_type="white", country="USA"),
+        ]
+    )
+    session.commit()
+
+    def names(body):
+        datalist = re.search(r'<datalist id="dl-names">(.*?)</datalist>', body).group(1)
+        return re.findall(r'<option value="([^"]*)">', datalist)
+
+    assert names(text(auth_client.get(ADD))) == []  # no producer typed yet
+    data = re.search(
+        r'<script type="application/json" id="names-data">(.*?)</script>',
+        text(auth_client.get(ADD)),
+    ).group(1)
+    assert '"ridge": ["Geyserville", "Lytton Springs", "Monte Bello"]' in data
+    edit = text(auth_client.get(f"/wines/{cellar['ridge']}/edit"))
+    assert names(edit) == ["Geyserville", "Lytton Springs", "Monte Bello"]
+
+
+def test_suggested_fields_are_drop_downs(auth_client, cellar):
+    body = text(auth_client.get(ADD))
+    for name, source in [
+        ("producer", "dl-producers"),
+        ("wine_name", "dl-names"),
+        ("country", "dl-countries"),
+        ("region", "dl-regions"),
+        ("purchase_source", "dl-sources"),
+    ]:
+        assert re.search(rf'name="{name}"[^>]* data-combo="{source}" autocomplete="off"', body)
+    assert 'name="grape" data-combo="dl-varietals"' in body
+    assert ' list="dl-' not in body  # not the browser's own suggestions
+    lot_form = text(auth_client.get(f"/wines/{cellar['ridge']}/lots/new", headers=HTMX))
+    assert 'data-combo="dl-sources"' in lot_form and '<datalist id="dl-sources">' in lot_form

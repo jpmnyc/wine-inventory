@@ -29,5 +29,5 @@
 {% call field("rack_number", "Rack", values, errors, class="short") %} maxlength="50"{% endcall %}
 {% call field("price", "Price per bottle", values, errors, class="short") %} inputmode="decimal" placeholder="$"{% endcall %}
 {% call field("purchase_date", "Bought", values, errors, type="date") %}{% endcall %}
-{% call field("purchase_source", "From", values, errors) %} list="dl-sources" maxlength="200"{% endcall %}
+{% call field("purchase_source", "From", values, errors) %} data-combo="dl-sources" autocomplete="off" maxlength="200"{% endcall %}
 {%- endmacro %}

@@ -644,3 +644,18 @@ button.phone-loc:hover, button.phone-loc:focus-visible { border-color: var(--acc
 .dup-keep, .dup-spelling { display: flex; align-items: center; gap: .4rem; }
 .dup-spelling { padding: .35rem 0; }
 .dup-pick input, .dup-keep input, .dup-spelling input { width: 1.2rem; height: 1.2rem; }
+
+/* --- Drop-down fields (app.js) --------------------------------------------------------- */
+
+.combo-host { position: relative; }
+.combo-list {
+  position: absolute; z-index: 30; margin: 0; padding: .25rem 0; list-style: none;
+  max-height: 16rem; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 6px 18px rgb(0 0 0 / .18);
+}
+.combo-list li { padding: .55rem .7rem; cursor: pointer; color: var(--text); font-size: 1rem; }
+.combo-list li:hover, .combo-list li.active { background: var(--accent-soft); }
+.combo-list .combo-add { color: var(--accent); border-top: 1px solid var(--line); }
+.combo-list .combo-add:first-child { border-top: 0; }
+@media (pointer: coarse) { .combo-list li { padding: .75rem .8rem; } }  /* tap targets */
