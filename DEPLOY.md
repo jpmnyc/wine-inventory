@@ -284,6 +284,14 @@ Everyone's device needs the **Tailscale** app plus the app's password.
   includes up to 3 users), or **share** just the `wine` machine with their own
   tailnets (admin console → Machines → `wine` → ⋯ → **Share**).
 
+**Done (2026-11-22)** by sharing the `wine` machine. On each new device:
+install Tailscale, sign in with the account the share went to (one invite
+covers all their devices), make sure it's Connected with **Use Tailscale DNS
+settings** on, and open exactly `https://wine.<tailnet>.ts.net`. Safari's
+"This website does not support connecting securely over HTTPS" means the name
+didn't reach the app (wrong address, Tailscale off, or Tailscale DNS off) —
+don't click Continue; the app serves HTTPS only.
+
 Only the `wine` container is on the tailnet, and it accepts nothing but HTTPS
 on 443, so sharing it doesn't expose the NAS or DSM.
 

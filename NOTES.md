@@ -18,7 +18,8 @@ end of task 7.2.
 | | |
 |---|---|
 | Done | Tasks **0.1 – 8.3**, **9.1 – 9.3**, **10.1 – 10.9** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`, last on 2026-11-19 through 10.7, checked on an iPhone; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
-| Remaining | Every task in `TASKS.md` is done. Left: deploy 10.8 – 10.9 and check them on real devices (the Capture camera on an iPhone, Settings on phone and laptop; both only checked in headless Chrome so far); household access (`DEPLOY.md` §11; `wine.patrickmahoney.com` redirect done); off-site Hyper Backup (skipped for now, §9). |
+| Household | Done 2026-11-22: the `wine` machine shared with a second Tailscale account; his Mac, iPad and iPhone all work (`DEPLOY.md` §11). |
+| Remaining | Every task in `TASKS.md` is done. Left: deploy 10.8 – 10.9 and check them on real devices (the Capture camera on an iPhone, Settings on phone and laptop; both only checked in headless Chrome so far); off-site Hyper Backup (skipped for now, §9). |
 | Tests | 843 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
 | Repo | Private GitHub repo `jpmnyc/wine-inventory`, branch `main`. |
 | Tags | One annotated tag per task: `task-0.1` … `task-8.3` (no `task-4.2`; see 3.2). |
