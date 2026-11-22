@@ -1,0 +1,75 @@
+{#- Possible duplicates (wine/pages/duplicates.py): every action re-renders this. -#}
+<div id="duplicates" hx-target="#duplicates" hx-swap="outerHTML">
+  <h1>Possible duplicates</h1>
+
+  <section class="settings-section">
+    <h2>Wines</h2>
+    <p class="muted small">Same vintage, with a producer and name that look alike. Merging moves every
+      bottle (keeping its location) and tasting to the wine you keep, fills in its blank details from
+      the others, and deletes them. A backup is made first.</p>
+    {% for group in groups %}
+    <form class="dup-group">
+      <ul class="dup-wines">
+        {% for w in group.wines %}
+        <li class="dup-wine">
+          <label class="dup-pick" title="Include in this merge">
+            <input type="checkbox" name="wine" value="{{ w.id }}" checked aria-label="Include">
+          </label>
+          <div class="dup-what">
+            <a href="{{ url_for('pages.wine_detail', wine_id=w.id) }}"><strong>{{ w.producer }}</strong>
+              {%- if w.wine_name %} {{ w.wine_name }}{% endif %} {{ w.vintage|vintage }}</a>
+            <div class="muted small">
+              {{- [w.wine_type|type_label, w.region or "", w.country or "",
+                   ("%d ml"|format(w.volume_ml)) if w.volume_ml != 750 else ""]|select|join(" · ") -}}
+            </div>
+            <div class="small">
+              {{- group.bottles[w.id] }} bottle{{ "s" if group.bottles[w.id] != 1 }}
+              {%- if group.tastings[w.id] %} · {{ group.tastings[w.id] }} tasting{{ "s" if group.tastings[w.id] != 1 }}{% endif -%}
+            </div>
+          </div>
+          <label class="dup-keep">
+            <input type="radio" name="keep" value="{{ w.id }}"{% if w.id == group.suggested_keep %} checked{% endif %}> Keep
+          </label>
+        </li>
+        {% endfor %}
+      </ul>
+      <div class="form-actions">
+        <button class="button primary" type="button" hx-post="{{ url_for('pages.merge_duplicates') }}"
+                hx-confirm="Merge the ticked wines into the one marked Keep? This can't be undone in the app.">Merge</button>
+        <button class="button" type="button" hx-post="{{ url_for('pages.not_duplicates') }}">Different wines</button>
+      </div>
+    </form>
+    {% else %}
+    <p class="muted">None found.</p>
+    {% endfor %}
+  </section>
+
+  <section class="settings-section">
+    <h2>Producer spellings</h2>
+    <p class="muted small">The same producer typed more than one way. Choose the spelling to use for
+      all of its wines.</p>
+    {% for group in spellings %}
+    <form class="dup-group" hx-post="{{ url_for('pages.fix_producer_spelling') }}">
+      {% for name, n in group.spellings %}
+      <input type="hidden" name="spelling" value="{{ name }}">
+      <label class="dup-spelling">
+        <input type="radio" name="producer" value="{{ name }}"{% if loop.first %} checked{% endif %}>
+        {{ name }} <span class="muted small">{{ n }} wine{{ "s" if n != 1 }}</span>
+      </label>
+      {% endfor %}
+      <div class="form-actions">
+        <button class="button primary" type="submit">Use this spelling</button>
+      </div>
+    </form>
+    {% else %}
+    <p class="muted">None found.</p>
+    {% endfor %}
+  </section>
+</div>
+{%- if oob_flash %}
+<div id="flash" aria-live="polite" hx-swap-oob="true">
+  {%- for category, message in get_flashed_messages(with_categories=true) %}
+  <p class="flash{% if category == 'error' %} flash-error{% endif %}" role="status">{{ message }}</p>
+  {%- endfor %}
+</div>
+{%- endif %}

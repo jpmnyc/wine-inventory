@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page duplicates-page">
+  <p class="back"><a href="{{ url_for('pages.settings') }}">← Settings</a></p>
+  {% include "_duplicates.html" %}
+</section>
+{% endblock %}

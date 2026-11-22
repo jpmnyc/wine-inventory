@@ -198,3 +198,35 @@ def test_0010_refuses_wines_without_a_country(app):
     with pytest.raises(RuntimeError, match=r"1 wine\(s\) have no country \(#1 Ridge\)"):
         command.upgrade(cfg, "head")
     assert _rows(path, "SELECT version_num FROM alembic_version") == [("0009",)]
+
+
+def test_0011_up_and_down_keeps_wines(app):
+    """0011 only adds `not_duplicates`; going back drops it and nothing else."""
+    cfg = alembic_config(app)
+    command.upgrade(cfg, "0010")
+    path = db_path(app.config["DATA_DIR"])
+    conn = sqlite3.connect(path)
+    conn.executescript(
+        """
+        INSERT INTO wines (id, producer, wine_type, volume_ml, country)
+            VALUES (1, 'Ridge', 'red', 750, 'USA'), (2, 'Ridge', 'red', 750, 'USA');
+        """
+    )
+    conn.commit()
+    conn.close()
+
+    command.upgrade(cfg, "head")
+    conn = sqlite3.connect(path)
+    conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("INSERT INTO not_duplicates VALUES (1, 2)")
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO not_duplicates VALUES (2, 1)")  # smaller id first
+    conn.execute("DELETE FROM wines WHERE id = 2")
+    assert conn.execute("SELECT count(*) FROM not_duplicates").fetchone() == (0,)
+    conn.commit()
+    conn.close()
+
+    command.downgrade(cfg, "0010")
+    tables = {r[0] for r in _rows(path, "SELECT name FROM sqlite_master WHERE type='table'")}
+    assert "not_duplicates" not in tables
+    assert _rows(path, "SELECT id FROM wines") == [(1,)]

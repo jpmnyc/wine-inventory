@@ -4,6 +4,7 @@ from wine.db import Base
 from wine.models.barcode import BarcodeCache
 from wine.models.capture import Capture
 from wine.models.count import CountChange, CountRack, StockCount
+from wine.models.duplicate import NotDuplicate
 from wine.models.inventory import BottleLot, TastingEvent
 from wine.models.reference import StorageUnit, Varietal
 from wine.models.settings import Setting
@@ -16,6 +17,7 @@ __all__ = [
     "Capture",
     "CountChange",
     "CountRack",
+    "NotDuplicate",
     "Setting",
     "StockCount",
     "StorageUnit",

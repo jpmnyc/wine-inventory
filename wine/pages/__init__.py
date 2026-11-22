@@ -25,6 +25,7 @@ from wine.pages import (  # noqa: E402, F401
     capture,
     cellar,
     display,
+    duplicates,
     inbox,
     locations,
     more,

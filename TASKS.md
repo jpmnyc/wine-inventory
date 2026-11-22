@@ -727,3 +727,32 @@ any order once the phase's first task is complete.
   location. The page calls varietals "grapes", in its messages too. The
   placeholders module is gone; `/more` has its own. Checked in headless
   Chrome at laptop and iPhone widths.
+
+---
+
+## Phase 11 — Cleaning up real data
+
+### [x] 11.1 Possible duplicates
+- `/duplicates` (from Settings): wines entered twice under different
+  spellings, with Merge (bottles keep their locations; tastings move too) and
+  "Different wines"; producers typed more than one way, with "Use this
+  spelling". A backup is made before every merge.
+- **Done when:** a wine typed two ways can be merged into one without losing
+  a bottle, a location or a tasting, and the page stops suggesting pairs
+  marked as different.
+- Settled in 11.1: names are compared after `normalize` (folded, punctuation
+  gone, Ch./Dom./St./Mt. spelled out, filler words such as Vineyards, Winery,
+  Estate, Wine dropped), then alike if equal ignoring spaces, one's words
+  contain the other's, or a typo apart (`SequenceMatcher` ≥ 0.85). Wines are
+  suggested only within one vintage (NV with NV), so different vintages of one
+  wine never are; a wine with no name joins a group only when there's exactly
+  one it could be. Groups are a union-find over alike pairs. Merge: the kept
+  wine (suggested: most bottles + tastings, then oldest) keeps its details,
+  blank ones are filled from the others, notes are added together, and the
+  label photo and grapes come over if it has none; the composite tasting→lot
+  key means tastings are unhooked from their lots, both moved, then hooked
+  back up, in one transaction. "Different wines" stores every pair
+  (`not_duplicates`, migration `0011`, cascade-deleted with the wine).
+  Producer spellings group exact `normalize` matches only (typos show up as
+  wine duplicates instead); the default is the most used, then the fullest.
+  Checked in headless Chrome at laptop and 390px widths.

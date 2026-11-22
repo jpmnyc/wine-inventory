@@ -17,13 +17,13 @@ end of task 7.2.
 
 | | |
 |---|---|
-| Done | Tasks **0.1 – 8.3**, **9.1 – 9.3**, **10.1 – 10.9** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`, last on 2026-11-19 through 10.7, checked on an iPhone; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
+| Done | Tasks **0.1 – 8.3**, **9.1 – 9.3**, **10.1 – 10.9**, **11.1** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`, last on 2026-11-20 through 10.9 plus the lot-edit and date-input fixes, checked on an iPad and iPhone; 11.1 not deployed yet; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
 | Household | Done 2026-11-22: the `wine` machine shared with a second Tailscale account; his Mac, iPad and iPhone all work (`DEPLOY.md` §11). |
-| Remaining | Every task in `TASKS.md` is done. Left: deploy 10.8 – 10.9 and check them on real devices (the Capture camera on an iPhone, Settings on phone and laptop; both only checked in headless Chrome so far); off-site Hyper Backup (skipped for now, §9). |
-| Tests | 843 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
+| Remaining | Deploy 11.1 and try it on the real data. Device checks still open: Capture's barcode read on an iPhone (photo, bottles, location and Save, next bottle work; parked by the user 2026-11-22), Settings on phone and laptop. Next planned: drop-down fields (producer, country, region, source, grapes) that accept new entries. Off-site Hyper Backup (skipped for now, §9). |
+| Tests | 863 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
 | Repo | Private GitHub repo `jpmnyc/wine-inventory`, branch `main`. |
 | Tags | One annotated tag per task: `task-0.1` … `task-8.3` (no `task-4.2`; see 3.2). |
-| Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings → `0007` tasting date nullable → `0008` captures → `0009` stock counts. |
+| Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings → `0007` tasting date nullable → `0008` captures → `0009` stock counts → `0010` wine country required → `0011` not duplicates. |
 
 ### Working agreements
 - Each task ends with: box checked in `TASKS.md` → one commit (`Task X.Y: …`)
@@ -352,6 +352,7 @@ timestamps ISO UTC with `Z`; state-changing requests without a JSON body send
 | — | `python -m wine.alerts send-pending` (7.2) | A restore shouldn't wait a week for the digest. |
 | test-email in 7.1, mail sender in 7.2 | Sender built in 7.1 | The endpoint needed it. |
 | — | GET-by-id for varietals, storage units, lots, tastings | Natural for clients; cheap. |
+| — | Possible duplicates page (11.1) | Real data arrived (100+ bottles, 2026-11-22) with the same wines typed different ways; see TASKS.md 11.1. The live database now holds real data: never recreate it, and migrations must keep every row. |
 | — | Edit a lot from the wine page (after 10.9) | No web UI could move a lot (e.g. one added with no location) or correct its count or price; only the API's `PATCH /lots/<id>` could. Each lot's **Edit** opens the lot form inline (`/wines/<id>/lots/<lot>/edit`); blank fields clear, quantity can go to 0. |
 
 ---
