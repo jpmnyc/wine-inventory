@@ -17,13 +17,13 @@ end of task 7.2.
 
 | | |
 |---|---|
-| Done | Tasks **0.1 – 8.3**, **9.1 – 9.3**, **10.1 – 10.9**, **11.1 – 11.2** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`, last on 2026-11-20 through 10.9 plus the lot-edit and date-input fixes, checked on an iPad and iPhone; 11.1 deployed 2026-11-22; 11.2 not deployed yet; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
+| Done | Tasks **0.1 – 8.3**, **9.1 – 9.3**, **10.1 – 10.9**, **11.1 – 11.3** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`, last on 2026-11-20 through 10.9 plus the lot-edit and date-input fixes, checked on an iPad and iPhone; 11.1 deployed 2026-11-22; 11.2 – 11.3 not deployed yet; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
 | Household | Done 2026-11-22: the `wine` machine shared with a second Tailscale account; his Mac, iPad and iPhone all work (`DEPLOY.md` §11). |
-| Remaining | Deploy 11.2 and try the drop-downs on the iPad and iPhone. Device checks still open: Capture's barcode read on an iPhone (photo, bottles, location and Save, next bottle work; parked by the user 2026-11-22), Settings on phone and laptop. Off-site Hyper Backup (skipped for now, §9). |
+| Remaining | Deploy 11.2 – 11.3 (migration `0012`) and try the drop-downs and the follow-up flag on the iPad and iPhone. Device checks still open: Capture's barcode read on an iPhone (photo, bottles, location and Save, next bottle work; parked by the user 2026-11-22), Settings on phone and laptop. Off-site Hyper Backup (skipped for now, §9). |
 | Tests | 865 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
 | Repo | Private GitHub repo `jpmnyc/wine-inventory`, branch `main`. |
 | Tags | One annotated tag per task: `task-0.1` … `task-8.3` (no `task-4.2`; see 3.2). |
-| Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings → `0007` tasting date nullable → `0008` captures → `0009` stock counts → `0010` wine country required → `0011` not duplicates. |
+| Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings → `0007` tasting date nullable → `0008` captures → `0009` stock counts → `0010` wine country required → `0011` not duplicates → `0012` wine follow-up flag. |
 
 ### Working agreements
 - Each task ends with: box checked in `TASKS.md` → one commit (`Task X.Y: …`)
@@ -290,6 +290,13 @@ timestamps ISO UTC with `Z`; state-changing requests without a JSON body send
   SQL filter is a twin of the Python function; a test checks they agree for
   every window shape and horizon.
 - Dashboard alerts reuse the inventory search, so the two can't disagree.
+- **Follow-up flag** (11.3): `wines.follow_up_at` (naive UTC; NULL = not
+  flagged), set and cleared from the wine page, the side panel and the phone
+  view (`POST /wines/<id>/follow-up`, `flag=1|0`); flagging again keeps the
+  first date. The Cellar's "Flagged" chip (`flagged=1`) counts with the other
+  filters like any chip and hides at 0; flagged rows show ⚑. Not editable
+  through `PATCH /wines` (read-only `follow_up_at` in the API). A merge keeps
+  it if any merged wine was flagged.
 
 ### Photos & OCR & barcodes
 - Every upload is decoded and re-encoded: EXIF rotation applied, EXIF/GPS
@@ -485,6 +492,11 @@ Things that cost time or would have bitten in production — worth remembering.
   `./app.js`, a different URL and so a second module, doubling every
   listener. An import map in base.html points `/static/app.js` at the
   versioned URL.
+- **A batch migration on `wines` breaks foreign keys** (11.3): its
+  downgrade first used `batch_alter_table(...).drop_column`, which rebuilds
+  the table, and lots/tastings pointing at it failed `FOREIGN KEY constraint`
+  (0010 turns the pragma off to rebuild safely). 0012 uses plain
+  `ADD COLUMN` / `DROP COLUMN` (SQLite 3.35+) instead.
 - **htmx logs every 4xx as a console error** (10.4), including the deliberate
   409 "you already have this wine" and 422 form re-renders. Not a bug.
 

@@ -230,3 +230,37 @@ def test_0011_up_and_down_keeps_wines(app):
     tables = {r[0] for r in _rows(path, "SELECT name FROM sqlite_master WHERE type='table'")}
     assert "not_duplicates" not in tables
     assert _rows(path, "SELECT id FROM wines") == [(1,)]
+
+
+def test_0012_adds_the_follow_up_flag_keeping_wines(app):
+    """0012 is a plain ADD COLUMN: wines and everything pointing at them stay."""
+    cfg = alembic_config(app)
+    command.upgrade(cfg, "0011")
+    path = db_path(app.config["DATA_DIR"])
+    conn = sqlite3.connect(path)
+    conn.executescript(
+        """
+        INSERT INTO wines (id, producer, wine_type, volume_ml, country)
+            VALUES (1, 'Ridge', 'red', 750, 'USA');
+        INSERT INTO bottle_lots (id, wine_id, quantity) VALUES (1, 1, 2);
+        """
+    )
+    conn.commit()
+    conn.close()
+
+    command.upgrade(cfg, "0012")
+    conn = sqlite3.connect(path)
+    try:
+        assert conn.execute("SELECT id, producer, follow_up_at FROM wines").fetchall() == [
+            (1, "Ridge", None)
+        ]
+        assert conn.execute("SELECT wine_id, quantity FROM bottle_lots").fetchall() == [(1, 2)]
+    finally:
+        conn.close()
+
+    command.downgrade(cfg, "0011")
+    conn = sqlite3.connect(path)
+    try:
+        assert conn.execute("SELECT id, producer FROM wines").fetchall() == [(1, "Ridge")]
+    finally:
+        conn.close()

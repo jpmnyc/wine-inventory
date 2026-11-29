@@ -93,6 +93,7 @@ class WineOut(ResponseModel):
     varietals: list[BlendItemOut]
     lots: list[LotOut]
     tastings: list[TastingOut]  # newest first
+    follow_up_at: UTCDateTime | None  # flagged to come back to
     created_at: UTCDateTime
     updated_at: UTCDateTime
 
@@ -120,4 +121,5 @@ class WineListItemOut(ResponseModel):
     value_cents: int  # Σ quantity × purchase price; lots without a price count as 0
     varietals: list[str]
     locations: list[LocationOut]  # stocked lots grouped by storage unit + rack
+    follow_up_at: UTCDateTime | None
     created_at: UTCDateTime

@@ -2,7 +2,7 @@
 
 import html
 import re
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 
@@ -93,7 +93,8 @@ def producers(body):
 def chip(body, label):
     """The href and count of the chip whose text starts with `label`."""
     m = re.search(
-        rf'<a class="chip( on)?" href="([^"]*)"[^>]*>\s*(?:<span class="dot[^"]*"></span>)?'
+        rf'<a class="chip( on)?" href="([^"]*)"[^>]*>\s*'
+        rf'(?:<span class="(?:dot|flag)[^"]*"[^>]*>⚑?</span>)?'
         rf"{re.escape(label)} <span class=\"n\">(\d+)</span>",
         body,
     )
@@ -306,3 +307,24 @@ def test_drink_soon_tab_and_rows_link_to_wines(auth_client, cellar):
     body = page(auth_client, "/drink-soon")
     assert '<a href="/drink-soon" aria-current="page">' in body
     assert re.search(r'<tr data-href="/wines/\d+">', body)
+
+
+# --- flagged for follow-up ---------------------------------------------------------------
+
+
+def test_flagged_chip_filters_to_flagged_wines(auth_client, session, cellar):
+    assert "Flagged" not in page(auth_client, "/wines")  # no chip until a wine is flagged
+    kistler = session.query(Wine).filter_by(producer="Kistler").one()
+    kistler.follow_up_at = datetime(2026, 11, 29)
+    session.commit()
+
+    body = page(auth_client, "/wines")
+    assert chip(body, "Flagged") == {"on": False, "href": "/wines?flagged=1", "count": 1}
+    assert body.count('title="Flagged for follow-up"') == 1  # the row's marker
+
+    body = page(auth_client, "/wines?flagged=1")
+    assert producers(body) == ["Kistler"]
+    assert chip(body, "Flagged") == {"on": True, "href": "/wines", "count": 1}
+    assert chip(body, "White")["count"] == 1 and "Clear filters" in body
+    # Its count follows the other filters; at none it hides.
+    assert 'aria-label="Follow up"' not in page(auth_client, "/wines?type=red")

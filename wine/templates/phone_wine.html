@@ -46,6 +46,15 @@
     {% if last.notes %}<span class="tasting-notes">{{ last.notes }}</span>{% endif %}
   </p>
   {% endif %}
+  <form class="follow-up phone-follow-up" hx-post="{{ url_for('pages.follow_up', wine_id=wine.id) }}">
+    <input type="hidden" name="back" value="phone">
+    {% if wine.follow_up_at %}
+    <span class="flagged"><span class="flag" aria-hidden="true">⚑</span> Flagged for follow-up</span>
+    <button class="button" name="flag" value="0">Clear flag</button>
+    {% else %}
+    <button class="button" name="flag" value="1"><span class="flag" aria-hidden="true">⚑</span> Flag for follow-up</button>
+    {% endif %}
+  </form>
   <p class="muted small phone-more"><a href="{{ url_for('pages.wine_detail', wine_id=wine.id) }}">All details, tastings and editing</a></p>
   {% endif %}
 </section>

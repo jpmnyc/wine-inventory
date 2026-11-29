@@ -21,6 +21,16 @@
       <span class="pill p-{{ wine.drink_status }}">{{ wine.drink_status|window_label }}</span>
       <span class="muted">{{ wine.drink_from_year|window_years(wine.drink_to_year) }}</span>
     </p>
+    {#- Flagged: a reminder to come back and review this wine's details. -#}
+    <form class="follow-up" hx-post="{{ url_for('pages.follow_up', wine_id=wine.id) }}">
+      {% if wine.follow_up_at %}
+      <span class="flagged"><span class="flag" aria-hidden="true">⚑</span> Flagged for follow-up
+        <span class="muted">· {{ wine.follow_up_at.date()|nice_date }}</span></span>
+      <button class="link-button" name="flag" value="0">Clear</button>
+      {% else %}
+      <button class="link-button" name="flag" value="1"><span class="flag" aria-hidden="true">⚑</span> Flag for follow-up</button>
+      {% endif %}
+    </form>
   </header>
 
   {% if opened %}

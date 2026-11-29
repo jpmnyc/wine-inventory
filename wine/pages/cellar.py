@@ -3,7 +3,7 @@
 Everything on screen comes from the query string, so browser tabs, bookmarks
 and Back all work (DESIGN.md "Navigation"):
 
-    q=ridge 2019    type=red,white    window=drink_soon,past (or "any")
+    q=ridge 2019    type=red,white    window=drink_soon,past (or "any")    flagged=1
     unit=3   country=Spain   region=Rioja   grape=7   stock=any   sort=-vintage
 
 Chips and sort headers are plain links to the next state; the search box and
@@ -60,6 +60,7 @@ class CellarQuery(pydantic.BaseModel):
     region: str | None = None
     grape: int | None = None
     stock: Literal["in", "any"] = "in"
+    flagged: bool = False
     sort: Literal[SORT_VALUES] = "producer"  # type: ignore[valid-type]
 
     _split = pydantic.field_validator("type", "window", mode="before")(_csv)
@@ -77,6 +78,7 @@ class CellarState:
     region: str | None = None
     grape: int | None = None
     stock: str = "in"
+    flagged: bool = False
     sort: str = "producer"
 
     @classmethod
@@ -97,6 +99,7 @@ class CellarState:
             region=query.region if query.country else None,
             grape=query.grape,
             stock=query.stock,
+            flagged=query.flagged,
             sort=query.sort,
         )
 
@@ -112,6 +115,7 @@ class CellarState:
             "region": self.region,
             "grape": self.grape,
             "stock": "any" if self.stock == "any" else None,
+            "flagged": "1" if self.flagged else None,
             "sort": None if self.sort == "producer" else self.sort,
         }
         if self.windows != self.default_windows:
@@ -129,6 +133,9 @@ class CellarState:
     def toggle_window(self, value: str) -> str:
         chosen = set(self.windows) ^ {value}
         return self.url(windows=tuple(w.value for w in WINDOW_ORDER if w.value in chosen))
+
+    def toggle_flagged(self) -> str:
+        return self.url(flagged=not self.flagged)
 
     def toggle_unit(self, unit_id: int) -> str:
         return self.url(unit=None if self.unit == unit_id else unit_id)
@@ -170,6 +177,7 @@ class CellarState:
             storage_unit_id=self.unit,
             in_stock="any" if self.stock == "any" else "true",
             drink_statuses=[DrinkStatus(w) for w in self.windows],
+            flagged=self.flagged,
         )
 
 

@@ -264,3 +264,48 @@ def test_tasting_must_belong_to_the_wine(auth_client, session, ridge):
     assert auth_client.get(url + "/edit", headers=HTMX).status_code == 404
     assert auth_client.delete(url, headers=HTMX).status_code == 404
     assert len(tastings(session, ridge["id"])) == 2
+
+
+# --- flag for follow-up ------------------------------------------------------------------
+
+
+def test_flag_for_follow_up_and_clear(auth_client, session, ridge):
+    url = f"/wines/{ridge['id']}/follow-up"
+    assert "Flag for follow-up" in text(auth_client.get(f"/wines/{ridge['id']}"))
+
+    resp = auth_client.post(url, data={"flag": "1"}, headers=HTMX)
+    assert resp.status_code == 200 and resp.headers["HX-Trigger"] == "cellar-changed"
+    body = text(resp)
+    assert "Flagged for follow-up." in body and 'value="0">Clear' in body
+    session.expire_all()
+    first = session.get(Wine, ridge["id"]).follow_up_at
+    assert first is not None
+
+    auth_client.post(url, data={"flag": "1"}, headers=HTMX)  # flagging again keeps the date
+    session.expire_all()
+    assert session.get(Wine, ridge["id"]).follow_up_at == first
+
+    body = text(auth_client.post(url, data={"flag": "0"}, headers=HTMX))
+    assert "Follow-up flag cleared." in body and "Flag for follow-up" in body
+    session.expire_all()
+    assert session.get(Wine, ridge["id"]).follow_up_at is None
+
+
+def test_flag_from_the_phone_goes_back_to_the_phone_page(auth_client, session, ridge):
+    resp = auth_client.post(
+        f"/wines/{ridge['id']}/follow-up", data={"flag": "1", "back": "phone"}, headers=HTMX
+    )
+    assert resp.status_code == 204
+    assert resp.headers["HX-Redirect"] == f"/opened/{ridge['id']}"
+    assert "Flagged for follow-up" in text(auth_client.get(f"/opened/{ridge['id']}"))
+
+
+def test_flag_needs_htmx_header(auth_client, ridge):
+    resp = auth_client.post(f"/wines/{ridge['id']}/follow-up", data={"flag": "1"})
+    assert resp.status_code == 403
+
+
+def test_flag_shows_in_the_api(auth_client, session, ridge):
+    assert auth_client.get(f"/api/v1/wines/{ridge['id']}").get_json()["follow_up_at"] is None
+    auth_client.post(f"/wines/{ridge['id']}/follow-up", data={"flag": "1"}, headers=HTMX)
+    assert auth_client.get(f"/api/v1/wines/{ridge['id']}").get_json()["follow_up_at"].endswith("Z")

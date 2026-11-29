@@ -778,3 +778,16 @@ any order once the phase's first task is complete.
   scrolls with the form. Checked in headless Chrome at iPhone width over the
   DevTools protocol: filter, tap and keyboard picks, names following the
   producer, regions following the country, a new grape row, a new source.
+
+### [x] 11.3 Flag for follow-up
+- A wine can be flagged to come back to and review its details: **Flag for
+  follow-up** on the wine page, the side panel and the phone view; **Clear**
+  when done. The Cellar has a "Flagged" chip listing only flagged wines, and
+  their rows show ⚑.
+- **Done when:** a wine flagged on the phone shows up under the Cellar's
+  Flagged chip on the laptop, and clearing the flag takes it off.
+- Settled in 11.3: one nullable `wines.follow_up_at` (migration `0012`, a
+  plain ADD COLUMN, so no wine is touched); no reason text, the wine's notes
+  are for that. The flag counts and filters with the other chips and hides at
+  0; flagged wines with no bottles left need "Show wines with no bottles
+  left" like any other.

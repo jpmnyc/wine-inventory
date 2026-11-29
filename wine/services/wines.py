@@ -1,7 +1,7 @@
 """Create, read, update, delete catalog wines and their grape blends."""
 
 from collections.abc import Sequence
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -117,6 +117,17 @@ def update_wine(
     return _load(session, wine_id)
 
 
+def set_follow_up(session: Session, wine_id: int, flagged: bool) -> Wine:
+    """Flag a wine to come back to, or clear the flag. Flagging again keeps the first date."""
+    wine = _load(session, wine_id)
+    if not flagged:
+        wine.follow_up_at = None
+    elif wine.follow_up_at is None:
+        wine.follow_up_at = datetime.now(UTC).replace(tzinfo=None, microsecond=0)
+    session.commit()
+    return wine
+
+
 def delete_wine(session: Session, wine_id: int, data_dir: Path | None = None) -> None:
     """Delete a wine with no history; its label photo file goes too (if data_dir given)."""
     wine = _load(session, wine_id)
@@ -143,6 +154,7 @@ def wine_detail(wine: Wine, today: date, soon_years: int = DEFAULT_SOON_YEARS) -
         wine_type=wine.wine_type.value,
         created_at=wine.created_at,
         updated_at=wine.updated_at,
+        follow_up_at=wine.follow_up_at,
         drink_status=drink_status(
             wine.drink_from_year, wine.drink_to_year, today, soon_years
         ).value,

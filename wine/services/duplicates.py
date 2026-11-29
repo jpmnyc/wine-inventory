@@ -65,6 +65,7 @@ FILLABLE = (
     "drink_from_year",
     "drink_to_year",
     "barcode",
+    "follow_up_at",  # flagged if any of them was
 )
 
 

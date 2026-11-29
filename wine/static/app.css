@@ -285,6 +285,10 @@ h2 { font-size: 1.05rem; font-weight: 600; margin: 0 0 .6rem; }
 .wine-head h1 { margin-bottom: .4rem; }
 .wine-head .producer { font-weight: 700; }
 .wine-head p { margin: 0; }
+.follow-up { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .75rem; margin: .5rem 0 0; font-size: .9rem; }
+.flag { color: var(--accent); }
+.flagged { font-weight: 600; }
+.phone-follow-up { margin-top: 1.25rem; align-items: center; }
 
 .notice {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1rem;

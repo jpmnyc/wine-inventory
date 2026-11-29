@@ -1,6 +1,7 @@
 """Possible duplicates: finding and merging wines entered twice (task 11.1)."""
 
 import html
+from datetime import datetime
 
 import pytest
 from sqlalchemy import select
@@ -97,7 +98,7 @@ def test_merge_moves_lots_and_tastings_and_fills_blanks(session, tmp_path):
     keep = wine(session, "Ridge", "Geyserville", notes="From the winery.")
     other = wine(
         session, "Ridge Vineyards", "Geyserville", region="Sonoma", abv=14.5,
-        notes="Gift.", label_photo_path=PHOTO_B,
+        notes="Gift.", label_photo_path=PHOTO_B, follow_up_at=datetime(2026, 11, 1),
     )  # fmt: skip
     other.varietals = [WineVarietal(varietal=syrah, percentage=20)]
     keep_lot = BottleLot(wine=keep, quantity=1)
@@ -119,6 +120,7 @@ def test_merge_moves_lots_and_tastings_and_fills_blanks(session, tmp_path):
     assert (merged.producer, merged.region, merged.abv) == ("Ridge", "Sonoma", 14.5)
     assert merged.notes == "From the winery.\n\nGift."
     assert merged.label_photo_path == PHOTO_B
+    assert merged.follow_up_at == datetime(2026, 11, 1)  # still flagged
     assert [(wv.varietal.name, wv.percentage) for wv in merged.varietals] == [("Syrah", 20)]
     lots = {lot.id: lot for lot in merged.lots}
     assert set(lots) == {keep_lot.id, moved_lot.id}

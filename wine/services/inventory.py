@@ -41,6 +41,7 @@ class WineFilters:
     vintage_max: int | None = None
     in_stock: StockFilter = "true"
     drink_statuses: Sequence[DrinkStatus] = field(default_factory=tuple)
+    flagged: bool = False  # only wines flagged for follow-up
 
 
 # Per-wine totals, computed once in SQL and joined onto the wine list.
@@ -136,6 +137,8 @@ def _apply_filters(stmt: Select, f: WineFilters, today: date, soon_years: int) -
         stmt = stmt.where(
             or_(false(), *(drink_status_condition(s, today, soon_years) for s in f.drink_statuses))
         )
+    if f.flagged:
+        stmt = stmt.where(Wine.follow_up_at.is_not(None))
     return stmt
 
 
@@ -299,7 +302,14 @@ def facet_counts(
         .order_by(Varietal.name.collate("NOCASE"))
     ).all()
 
+    flagged = session.scalar(
+        select(func.count()).where(
+            Wine.id.in_(ids_without(flagged=False)), Wine.follow_up_at.is_not(None)
+        )
+    )
+
     return {
+        "flagged": flagged or 0,
         "types": {t.value: types.get(t, 0) for t in WineType},
         "drink_statuses": {s.value: n for s, n in zip(statuses, window_counts, strict=True)},
         "storage_units": [{"id": i, "name": name, "count": n} for i, name, n in units],
@@ -328,6 +338,7 @@ def _item(wine: Wine, bottles: int, value: int, today: date, soon_years: int) ->
         "region": wine.region,
         "country": wine.country,
         "volume_ml": wine.volume_ml,
+        "follow_up_at": wine.follow_up_at,
         "drink_from_year": wine.drink_from_year,
         "drink_to_year": wine.drink_to_year,
         "drink_status": drink_status(

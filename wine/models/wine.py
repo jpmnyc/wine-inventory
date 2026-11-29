@@ -85,6 +85,8 @@ class Wine(Base):
     )  # not unique: reused across vintages
     label_photo_path: Mapped[str | None] = mapped_column(String(255))
     notes: Mapped[str | None] = mapped_column(Text)
+    # Flagged to come back to (review its details); when it was flagged, UTC (0012).
+    follow_up_at: Mapped[datetime | None] = mapped_column(DateTime)
     # UTC, naive ("YYYY-MM-DD HH:MM:SS") — SQLite has no timezone-aware type.
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.current_timestamp()

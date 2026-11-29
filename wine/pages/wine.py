@@ -8,7 +8,7 @@ behind the panel refreshes its counts too.
 import datetime as dt
 
 import pydantic
-from flask import current_app, request
+from flask import current_app, request, url_for
 
 from wine.api.common import parse_form
 from wine.db import get_session
@@ -69,6 +69,17 @@ def opened_one(wine_id: int, lot_id: int):
     """Log a tasting that takes one bottle from this lot, dated today."""
     tasting = tasting_svc.log_tasting(get_session(), wine_id, bottle_lot_id=lot_id)
     return _wine_page(wine_id, headers=CELLAR_CHANGED, opened=tasting.id)
+
+
+@bp.post("/wines/<int:wine_id>/follow-up")
+def follow_up(wine_id: int):
+    """Flag the wine to come back to (flag=1), or clear the flag (flag=0)."""
+    flagged = request.form.get("flag") == "1"
+    wine_svc.set_follow_up(get_session(), wine_id, flagged)
+    if request.form.get("back") == "phone":
+        return "", 204, {"HX-Redirect": url_for("pages.phone_wine", wine_id=wine_id)}
+    message = "Flagged for follow-up." if flagged else "Follow-up flag cleared."
+    return _wine_page(wine_id, headers=CELLAR_CHANGED, message=message)
 
 
 @bp.delete("/wines/<int:wine_id>/tastings/<int:tasting_id>")

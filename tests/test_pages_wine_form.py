@@ -489,3 +489,20 @@ def test_suggested_fields_are_drop_downs(auth_client, cellar):
     assert ' list="dl-' not in body  # not the browser's own suggestions
     lot_form = text(auth_client.get(f"/wines/{cellar['ridge']}/lots/new", headers=HTMX))
     assert 'data-combo="dl-sources"' in lot_form and '<datalist id="dl-sources">' in lot_form
+
+
+def test_edit_changes_the_type(auth_client, session, cellar):
+    """A wine entered as red by mistake can be made white."""
+    form = {
+        "producer": "Ridge",
+        "wine_name": "Geyserville",
+        "vintage": "2021",
+        "wine_type": "white",
+        "country": "USA",
+    }
+    resp = auth_client.post(f"/wines/{cellar['ridge']}/edit", data=form, headers=HTMX)
+    assert resp.status_code == 204
+    session.expire_all()
+    assert session.get(Wine, cellar["ridge"]).wine_type.value == "white"
+    body = text(auth_client.get(f"/wines/{cellar['ridge']}"))
+    assert "White" in body
