@@ -73,8 +73,13 @@
           {% endif %}
         </div>
         <span class="qty num">{{ lot.quantity }}</span>
-        <button class="button" hx-post="{{ url_for('pages.opened_one', wine_id=wine.id, lot_id=lot.id) }}"
-                {% if not lot.quantity %}disabled{% endif %}>Opened one</button>
+        <div class="lot-actions">
+          <button class="button" hx-get="{{ url_for('pages.move_lot_form', wine_id=wine.id, lot_id=lot.id) }}"
+                  hx-target="#add-bottles" hx-swap="innerHTML"
+                  {% if not lot.quantity %}disabled{% endif %}>Move one</button>
+          <button class="button" hx-post="{{ url_for('pages.opened_one', wine_id=wine.id, lot_id=lot.id) }}"
+                  {% if not lot.quantity %}disabled{% endif %}>Open one</button>
+        </div>
       </li>
       {% endfor %}
     </ul>

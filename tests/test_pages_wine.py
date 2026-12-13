@@ -309,3 +309,91 @@ def test_flag_shows_in_the_api(auth_client, session, ridge):
     assert auth_client.get(f"/api/v1/wines/{ridge['id']}").get_json()["follow_up_at"] is None
     auth_client.post(f"/wines/{ridge['id']}/follow-up", data={"flag": "1"}, headers=HTMX)
     assert auth_client.get(f"/api/v1/wines/{ridge['id']}").get_json()["follow_up_at"].endswith("Z")
+
+
+# --- Move one -----------------------------------------------------------------------------------
+
+
+def lots_of(session, wine_id):
+    session.expire_all()
+    return sorted(session.get(Wine, wine_id).lots, key=lambda lot: lot.id)
+
+
+def test_wine_page_offers_move_and_open_per_lot(auth_client, ridge):
+    body = text(auth_client.get(f"/wines/{ridge['id']}"))
+    assert f'hx-get="/wines/{ridge["id"]}/lots/{ridge["fridge_lot"]}/move"' in body
+    assert ">Move one</button>" in body and ">Open one</button>" in body
+    assert ">Opened one<" not in body
+
+
+def test_move_form_is_inline(auth_client, ridge):
+    url = f"/wines/{ridge['id']}/lots/{ridge['fridge_lot']}/move"
+    body = text(auth_client.get(url, headers=HTMX))
+    assert body.lstrip().startswith('<form id="move-lot-form"')
+    assert "From <strong>SubZero</strong> · rack 3 to:" in body
+    assert 'max="2"' in body
+
+
+def test_move_one_splits_the_lot_keeping_purchase_details(auth_client, session, ridge):
+    url = f"/wines/{ridge['id']}/lots/{ridge['fridge_lot']}/move"
+    resp = auth_client.post(
+        url,
+        data={"storage_unit_id": "", "rack_number": "7", "quantity": "1"},
+        headers={**HTMX, "HX-Target": "move-lot-form"},
+    )
+    assert resp.status_code == 200
+    assert resp.headers["HX-Trigger"] == "cellar-changed"
+    assert resp.headers["HX-Retarget"] == "#wine"
+    assert "Moved one bottle to no location, rack 7." in text(resp)
+    fridge, *_, new = lots_of(session, ridge["id"])
+    assert (fridge.quantity, fridge.unaccounted_qty) == (1, 1)  # not-found stays put
+    assert (new.quantity, new.storage_unit_id, new.rack_number) == (1, None, "7")
+    assert (new.purchase_price_cents, new.purchase_source) == (4500, "K&L")
+
+
+def test_moving_all_bottles_moves_the_lot(auth_client, session, ridge):
+    before = len(lots_of(session, ridge["id"]))
+    fridge = session.get(BottleLot, ridge["fridge_lot"])
+    url = f"/wines/{ridge['id']}/lots/{ridge['loose']}/move"
+    auth_client.post(
+        url,
+        data={"storage_unit_id": str(fridge.storage_unit_id), "rack_number": "1", "quantity": "1"},
+        headers={**HTMX, "HX-Target": "move-lot-form"},
+    )
+    loose = session.get(BottleLot, ridge["loose"])
+    assert len(lots_of(session, ridge["id"])) == before
+    assert (loose.quantity, loose.rack_number) == (1, "1")
+
+
+def test_moving_joins_a_matching_lot_there(auth_client, session, ridge):
+    url = f"/wines/{ridge['id']}/lots/{ridge['fridge_lot']}/move"
+    form = {"storage_unit_id": "", "rack_number": "7", "quantity": "1"}
+    headers = {**HTMX, "HX-Target": "move-lot-form"}
+    auth_client.post(url, data=form, headers=headers)
+    before = len(lots_of(session, ridge["id"]))
+    session.get(BottleLot, ridge["fridge_lot"]).quantity = 2
+    session.commit()
+    auth_client.post(url, data=form, headers=headers)
+    lots = lots_of(session, ridge["id"])
+    assert len(lots) == before and lots[-1].quantity == 2
+
+
+@pytest.mark.parametrize(
+    ("form", "message"),
+    [
+        ({"rack_number": "3", "quantity": "1"}, "Is where these bottles already are."),
+        ({"rack_number": "7", "quantity": "3"}, "Must be between 1 and 2."),
+    ],
+)
+def test_move_errors_rerender_the_form(auth_client, session, ridge, form, message):
+    fridge = session.get(BottleLot, ridge["fridge_lot"])
+    form = {**form, "storage_unit_id": str(fridge.storage_unit_id)}
+    url = f"/wines/{ridge['id']}/lots/{ridge['fridge_lot']}/move"
+    resp = auth_client.post(url, data=form, headers={**HTMX, "HX-Target": "move-lot-form"})
+    assert resp.status_code == 422 and message in text(resp)
+    assert lot_qty(session, ridge["fridge_lot"]) == 2
+
+
+def test_move_another_wines_lot_is_a_404(auth_client, ridge):
+    url = f"/wines/{ridge['id']}/lots/{ridge['other_lot']}/move"
+    assert auth_client.get(url, headers=HTMX).status_code == 404

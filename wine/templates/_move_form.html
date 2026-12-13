@@ -1,0 +1,18 @@
+{#- Move bottles from one lot to another location. In the wine's page or panel
+    it replaces the wine on success (HX-Retarget) and itself on errors. -#}
+{% from "_fields.html" import field, unit_select %}
+{% set action = url_for('pages.move_lot', wine_id=wine.id, lot_id=lot.id) %}
+<form id="move-lot-form" class="form lot-form" method="post" action="{{ action }}"
+      hx-post="{{ action }}" hx-target="this" hx-swap="outerHTML">
+  <p class="muted">From <strong>{{ lot.storage_unit.name if lot.storage_unit else "No location" }}</strong>
+    {%- if lot.rack_number %} · rack {{ lot.rack_number }}{% endif %} to:</p>
+  <div class="grid">
+    {{ unit_select(values, errors, storage_units) }}
+    {% call field("rack_number", "Rack", values, errors, class="short") %} maxlength="50"{% endcall %}
+    {% call field("quantity", "Bottles", values, errors, type="number", class="short") %} min="1" max="{{ lot.quantity }}" required{% endcall %}
+  </div>
+  <div class="form-actions">
+    <button class="button primary" type="submit">Move</button>
+    <button class="button" type="button" data-cancel-form>Cancel</button>
+  </div>
+</form>

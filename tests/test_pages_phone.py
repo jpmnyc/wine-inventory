@@ -125,7 +125,7 @@ def test_three_taps_one_place(api, session, cellar):
     # 1. the wine: where it is, one big button straight to that lot
     wine = text(api.get(f"/opened/{cellar['vajra']}", headers=PHONE))
     assert "SubZero" in wine and "Rack 5" in wine
-    assert f'hx-post="/opened/{cellar["vajra"]}/lots/{cellar["vajra_lot"]}">Opened one' in wine
+    assert f'hx-post="/opened/{cellar["vajra"]}/lots/{cellar["vajra_lot"]}">Open one' in wine
     # 2. Opened one
     redirect = open_one(api, cellar["vajra"], cellar["vajra_lot"])
     tasting = session.scalars(select(TastingEvent)).one()
@@ -168,7 +168,7 @@ def test_bad_rating(api, session, cellar, rating):
 
 def test_several_places_asks_which_bottle(api, session, cellar):
     wine = text(api.get(f"/opened/{cellar['ridge']}", headers=PHONE))
-    assert f'href="/opened/{cellar["ridge"]}?which=1">Opened one' in wine
+    assert f'href="/opened/{cellar["ridge"]}?which=1">Open one' in wine
     which = text(api.get(f"/opened/{cellar['ridge']}?which=1", headers=PHONE))
     assert "Which bottle did you open?" in which
     assert "Basement" in which and "Rack A1" in which and "4 left" in which
@@ -184,7 +184,7 @@ def test_which_with_one_place_is_just_the_wine(api, cellar):
 
 def test_none_left(api, cellar):
     body = text(api.get(f"/opened/{cellar['muga']}", headers=PHONE))
-    assert "No bottles left." in body and ">Opened one<" not in body
+    assert "No bottles left." in body and ">Open one<" not in body
 
 
 def test_undo(api, session, cellar):

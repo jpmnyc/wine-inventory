@@ -79,6 +79,63 @@ def update_lot(session: Session, lot_id: int, fields: dict[str, Any]) -> BottleL
     return lot
 
 
+def move_bottles(
+    session: Session,
+    lot_id: int,
+    *,
+    quantity: int = 1,
+    storage_unit_id: int | None,
+    rack_number: str | None,
+) -> BottleLot:
+    """Move some of a lot's bottles to another location; returns the lot they're in now.
+
+    The bottles keep their purchase details. They join a lot of the same wine and
+    purchase already at the destination, or else the whole lot moves (if they're
+    all of it) or splits off into a new lot. Bottles not found in a stock count
+    stay with the original lot.
+    """
+    lot = _get_lot(session, lot_id)
+    if quantity < 1 or quantity > lot.quantity:
+        raise ValidationError("quantity", f"must be between 1 and {lot.quantity}")
+    if storage_unit_id is not None and session.get(StorageUnit, storage_unit_id) is None:
+        raise ValidationError("storage_unit_id", "unknown storage unit")
+    if (storage_unit_id, rack_number) == (lot.storage_unit_id, lot.rack_number):
+        raise ValidationError("storage_unit_id", "is where these bottles already are")
+
+    same_purchase = (
+        BottleLot.wine_id == lot.wine_id,
+        BottleLot.id != lot.id,
+        BottleLot.storage_unit_id.is_not_distinct_from(storage_unit_id),
+        BottleLot.rack_number.is_not_distinct_from(rack_number),
+        BottleLot.purchase_date.is_not_distinct_from(lot.purchase_date),
+        BottleLot.purchase_price_cents.is_not_distinct_from(lot.purchase_price_cents),
+        BottleLot.purchase_source.is_not_distinct_from(lot.purchase_source),
+    )
+    target = session.scalars(select(BottleLot).where(*same_purchase).order_by(BottleLot.id)).first()
+    if target is None and quantity == lot.quantity:
+        _apply(session, lot, {"storage_unit_id": storage_unit_id, "rack_number": rack_number})
+        target = lot
+    else:
+        if target is None:
+            target = build_lot(
+                session,
+                lot.wine,
+                {
+                    "quantity": quantity,
+                    "storage_unit_id": storage_unit_id,
+                    "rack_number": rack_number,
+                    "purchase_date": lot.purchase_date,
+                    "purchase_price_cents": lot.purchase_price_cents,
+                    "purchase_source": lot.purchase_source,
+                },
+            )
+        else:
+            target.quantity += quantity
+        lot.quantity -= quantity
+    session.commit()
+    return target
+
+
 def delete_lot(session: Session, lot_id: int) -> None:
     lot = _get_lot(session, lot_id)
     tastings = session.scalar(select(func.count()).where(TastingEvent.bottle_lot_id == lot_id))

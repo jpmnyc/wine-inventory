@@ -34,9 +34,9 @@
   </div>
   {% if lots|length == 1 %}
   <button class="button primary big" type="button"
-          hx-post="{{ url_for('pages.phone_opened', wine_id=wine.id, lot_id=lots[0].id) }}">Opened one</button>
+          hx-post="{{ url_for('pages.phone_opened', wine_id=wine.id, lot_id=lots[0].id) }}">Open one</button>
   {% elif lots %}
-  <a class="button primary big" href="{{ url_for('pages.phone_wine', wine_id=wine.id, which=1) }}">Opened one</a>
+  <a class="button primary big" href="{{ url_for('pages.phone_wine', wine_id=wine.id, which=1) }}">Open one</a>
   {% endif %}
   {% if last %}
   <h2 class="phone-section">Last tasted</h2>

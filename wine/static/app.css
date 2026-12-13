@@ -303,6 +303,7 @@ h2 { font-size: 1.05rem; font-weight: 600; margin: 0 0 .6rem; }
 }
 .lot:first-child { border-top: 1px solid var(--line); }
 .lot .qty { font-size: 1.15rem; font-weight: 600; min-width: 2ch; text-align: right; }
+.lot-actions { display: flex; gap: .5rem; }
 .not-found { color: var(--window-soon); }
 .actions { margin-top: .9rem; }
 a.button { display: inline-flex; align-items: center; }
@@ -342,7 +343,8 @@ body.panel-open main { margin-right: min(460px, 40vw); }
 
 @media (max-width: 700px) {
   .lot { grid-template-columns: 1fr auto; }
-  .lot .button { grid-column: 1 / -1; width: 100%; justify-content: center; }
+  .lot .lot-actions { grid-column: 1 / -1; }
+  .lot .button { flex: 1; justify-content: center; }
   .facts { flex-direction: column; }
 }
 

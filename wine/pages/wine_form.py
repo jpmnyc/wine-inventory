@@ -389,3 +389,65 @@ def update_lot(wine_id: int, lot_id: int):
         return _redirect(url_for("pages.wine_detail", wine_id=wine_id))
     body, status, headers = _wine_page(wine_id, headers=CELLAR_CHANGED, message="Saved.")
     return body, status, {**headers, "HX-Retarget": "#wine", "HX-Reswap": "outerHTML"}
+
+
+# --- move one (or a few) bottles to another location ---------------------------------------------
+
+
+@bp.get("/wines/<int:wine_id>/lots/<int:lot_id>/move")
+def move_lot_form(wine_id: int, lot_id: int):
+    wine = wine_svc.get_wine(get_session(), wine_id)
+    lot = _lot_of(wine_id, lot_id)
+    return render(
+        "lot_form.html",
+        "_move_form.html",
+        **_form_context(
+            active="cellar",
+            title="Move bottles",
+            form_template="_move_form.html",
+            wine=wine,
+            lot=lot,
+            values=MultiDict({"quantity": "1", "storage_unit_id": "", "rack_number": ""}),
+        ),
+    )
+
+
+@bp.post("/wines/<int:wine_id>/lots/<int:lot_id>/move")
+def move_lot(wine_id: int, lot_id: int):
+    db = get_session()
+    wine = wine_svc.get_wine(db, wine_id)
+    lot = _lot_of(wine_id, lot_id)
+    errors: dict[str, str] = {}
+    quantity = _number(request.form, "quantity", int, errors)
+    unit_id = _number(request.form, "storage_unit_id", int, errors)
+    rack = _text(request.form, "rack_number")
+    moved_to = None
+    if not errors:
+        try:
+            moved_to = lot_svc.move_bottles(
+                db, lot_id, quantity=quantity or 1, storage_unit_id=unit_id, rack_number=rack
+            )
+        except ValidationError as exc:
+            db.rollback()
+            errors = _model_error(exc)
+    if errors:
+        context = _form_context(
+            title="Move bottles",
+            form_template="_move_form.html",
+            wine=wine,
+            lot=lot,
+            values=request.form,
+            errors=errors,
+        )
+        return render("lot_form.html", "_move_form.html", 422, **context)
+
+    where = moved_to.storage_unit.name if moved_to.storage_unit else "no location"
+    if moved_to.rack_number:
+        where += f", rack {moved_to.rack_number}"
+    n = quantity or 1
+    message = f"Moved {'one' if n == 1 else n} {_bottles(n)} to {where}."
+    if request.headers.get("HX-Target") != "move-lot-form":
+        flash(message)
+        return _redirect(url_for("pages.wine_detail", wine_id=wine_id))
+    body, status, headers = _wine_page(wine_id, headers=CELLAR_CHANGED, message=message)
+    return body, status, {**headers, "HX-Retarget": "#wine", "HX-Reswap": "outerHTML"}
