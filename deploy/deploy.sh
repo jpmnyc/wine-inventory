@@ -9,6 +9,10 @@
 set -eu
 cd "$(dirname "$0")"
 
+# sudo's "Password:" is your own DSM login on the NAS (the one for the DSM web
+# page and for ssh), not GitHub, Tailscale or the wine app.
+export SUDO_PROMPT="DSM password for %u (your NAS login, same as ssh/DSM web): "
+
 if [ "$(id -u)" = 0 ]; then
     echo "Run as your own user; the script uses sudo only for docker." >&2
     exit 1
