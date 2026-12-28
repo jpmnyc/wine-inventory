@@ -706,6 +706,9 @@ any order once the phase's first task is complete.
   was. Checked in headless Chrome as an iPhone (a 4000×3000 photo with a
   small EAN-13 read after resizing; three bottles in a row; Save and finish
   to the Inbox); the real-iPhone camera check comes with the next deploy.
+- Later: reading the barcode is opt-in ("Read the barcode from the photo",
+  off by default, not remembered). The ~1 MB reader download and the decode
+  held up Save on a bad connection, and the barcode is rarely needed.
 
 ### [x] 10.9 Settings and reference data
 - `/settings`: alert email and digest options, test email, download backup;

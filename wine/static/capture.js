@@ -1,6 +1,6 @@
-// Capture on the phone (phone_capture.html): the photo is resized here and its
-// barcode read (vendored zxing-wasm, loaded on the first photo). Both ride
-// along with the form; the server never waits on either.
+// Capture on the phone (phone_capture.html): the photo is resized here and, when
+// asked for, its barcode read (vendored zxing-wasm, ~1 MB, loaded the first time).
+// Both ride along with the form; the server never waits on either.
 
 import { resizePhoto } from "./app.js";
 
@@ -40,6 +40,8 @@ function busy(on) {
   }
 }
 
+let photo = null;  // { original, resized } for the chosen photo, to read the barcode from later
+
 async function onPhotoChosen(input) {
   const original = input.files[0];
   if (!original) return;
@@ -47,6 +49,7 @@ async function onPhotoChosen(input) {
   busy(true);
   status.textContent = "Preparing the photo…";
   $("capture-barcode").value = "";
+  photo = null;
   try {
     const resized = await resizePhoto(original);
     if (resized) {
@@ -60,8 +63,23 @@ async function onPhotoChosen(input) {
     preview.src = URL.createObjectURL(resized ?? original);
     preview.hidden = false;
     $("capture-prompt").textContent = "Tap the photo to take it again";
+    photo = { original, resized };
+    status.textContent = "";
+  } finally {
+    busy(false);
+  }
+  if ($("capture-read-barcode")?.checked) await scanPhoto();
+}
 
-    status.textContent = "Looking for a barcode…";
+/** Read the chosen photo's barcode into the form (opt-in: it's slow on a bad connection). */
+async function scanPhoto() {
+  const status = $("capture-status");
+  $("capture-barcode").value = "";
+  if (!photo) return;
+  const { original, resized } = photo;
+  busy(true);
+  status.textContent = "Looking for a barcode…";
+  try {
     let code = null;
     try {
       // The resized photo usually does; a small barcode may need the full one.
@@ -70,12 +88,23 @@ async function onPhotoChosen(input) {
     } catch {
       // No barcode reader (old browser, or the library didn't load): fine, it's optional.
     }
+    // Another photo was taken, or the box unticked, meanwhile.
+    if (photo?.original !== original || !$("capture-read-barcode")?.checked) return;
     $("capture-barcode").value = code ?? "";
     status.textContent = code ? `Barcode ${code} read.` : "No barcode in the photo; that's fine.";
   } finally {
     busy(false);
   }
 }
+
+$("capture-read-barcode")?.addEventListener("change", (event) => {
+  if (event.target.checked) {
+    scanPhoto();
+  } else {
+    $("capture-barcode").value = "";
+    $("capture-status").textContent = "";
+  }
+});
 
 $("capture-photo")?.addEventListener("change", (event) => onPhotoChosen(event.target));
 
