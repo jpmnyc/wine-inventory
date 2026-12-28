@@ -1,7 +1,6 @@
 """Capture on the phone (`/capture`, DESIGN.md "Phone"): snap the front label,
 set bottles and location, and it goes to the Inbox to be filled in on the
-laptop. Bottles and location carry over to the next shot; Save and finish
-puts the bottles back to one.
+laptop. The location carries over to the next shot; bottles go back to one.
 
 The photo is resized and its barcode read on the phone (static/capture.js);
 both ride along with the form. OCR waits until the capture is opened in the
@@ -35,7 +34,7 @@ LABELS = {
 def capture():
     values = MultiDict(
         {
-            "quantity": str(session.get("capture_quantity") or 1),
+            "quantity": "1",
             "storage_unit_id": str(session.get("last_storage_unit_id") or ""),
             "rack_number": session.get("last_rack_number") or "",
         }
@@ -82,9 +81,7 @@ def save_capture():
     session["last_storage_unit_id"] = fields["storage_unit_id"]
     session["last_rack_number"] = fields["rack_number"]
     if form.get("then") == "finish":
-        session.pop("capture_quantity", None)
         flash(f"Saved {n} {_bottles(n)} to the Inbox.")
         return _redirect(url_for("pages.inbox"))
-    session["capture_quantity"] = n
     flash(f"Saved {n} {_bottles(n)} to the Inbox. Next bottle.")
     return _redirect(url_for("pages.capture"))

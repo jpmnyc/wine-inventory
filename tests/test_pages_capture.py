@@ -62,7 +62,7 @@ def test_page_starts_at_one_bottle_and_no_location(api, units):
 
 
 def test_a_mixed_case_goes_to_the_inbox(api, session, units, tmp_path):
-    """Three different bottles in a row: bottles and location carry over."""
+    """Three different bottles in a row: the location carries over, bottles go back to one."""
     resp = save(
         api, quantity=2, storage_unit_id=units["basement"], rack_number="B4",
         note="Chambers St, $29", barcode="089819723393",
@@ -71,7 +71,7 @@ def test_a_mixed_case_goes_to_the_inbox(api, session, units, tmp_path):
 
     body = text(api.get("/capture"))
     assert "Saved 2 bottles to the Inbox. Next bottle." in body
-    assert 'id="f-quantity" value="2"' in body and 'value="B4"' in body
+    assert 'id="f-quantity" value="1"' in body and 'value="B4"' in body
     assert selected_unit(body) == str(units["basement"])
 
     assert (

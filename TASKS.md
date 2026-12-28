@@ -709,6 +709,8 @@ any order once the phase's first task is complete.
 - Later: reading the barcode is opt-in ("Read the barcode from the photo",
   off by default, not remembered). The ~1 MB reader download and the decode
   held up Save on a bad connection, and the barcode is rarely needed.
+- Later: Save, next bottle puts the bottles back to one too (only the
+  location and rack carry over).
 
 ### [x] 10.9 Settings and reference data
 - `/settings`: alert email and digest options, test email, download backup;
