@@ -32,10 +32,14 @@ def add_wine(session, country, producer="Ridge"):
 # --- the list and what's typed -------------------------------------------------------
 
 
-def test_the_list_starts_with_the_worlds_countries(session):
-    names = set(session.scalars(select(Country.name)))
-    assert {"France", "United States", "United Kingdom", "Georgia", "Côte d'Ivoire"} <= names
-    assert len(names) > 190 and "USA" not in names
+TOP_PRODUCERS = {
+    "Italy", "France", "Spain", "United States", "Australia", "Argentina",
+    "Chile", "South Africa", "Germany", "Portugal", "Russia", "Romania",
+}  # fmt: skip
+
+
+def test_the_list_starts_with_the_biggest_wine_producers(session):
+    assert set(session.scalars(select(Country.name))) == TOP_PRODUCERS
 
 
 @pytest.mark.parametrize(
@@ -43,19 +47,24 @@ def test_the_list_starts_with_the_worlds_countries(session):
     [
         ("France", "France"),
         ("  FRANCE ", "France"),
-        ("cote d'ivoire", "Côte d'Ivoire"),
         ("USA", "United States"),
         ("u.s.a.", "United States"),
         ("US", "United States"),
-        ("uk", "United Kingdom"),
-        ("Czechia", "Czech Republic"),
+        ("rsa", "South Africa"),
     ],
 )
 def test_typed_country_takes_the_lists_spelling(session, typed, name):
     assert resolve_country(session, typed) == name
 
 
-@pytest.mark.parametrize("typed", ["un", "Untied States", "", "Narnia"])
+def test_added_countries_match_without_accents_and_by_other_names(session):
+    session.add_all([Country(name="Côte d'Ivoire"), Country(name="United Kingdom")])
+    session.commit()
+    assert resolve_country(session, "cote d'ivoire") == "Côte d'Ivoire"
+    assert resolve_country(session, "UK") == "United Kingdom"
+
+
+@pytest.mark.parametrize("typed", ["un", "Untied States", "", "Narnia", "UK", "Saudi Arabia"])
 def test_a_country_not_on_the_list_is_refused(session, typed):
     with pytest.raises(ValidationError) as caught:
         resolve_country(session, typed)
@@ -67,7 +76,7 @@ def test_countries_the_cellar_uses_come_first(session):
     add_wine(session, "United States", "Kistler")
     add_wine(session, "France")
     names = countries_for_picking(session)
-    assert names[:3] == ["United States", "France", "Afghanistan"]
+    assert names[:3] == ["United States", "France", "Argentina"]
     assert names.count("United States") == 1
 
 
@@ -112,6 +121,7 @@ def test_add_a_country_then_use_it(auth_client, api):
 
 
 def test_renaming_a_country_renames_it_on_wines(auth_client, session):
+    session.add(Country(name="Turkey"))
     wine = add_wine(session, "Turkey")
     turkey = session.scalar(select(Country).where(Country.name == "Turkey"))
     page = text(auth_client.get("/countries"))
@@ -125,11 +135,12 @@ def test_renaming_a_country_renames_it_on_wines(auth_client, session):
 
 def test_a_country_in_use_cant_be_deleted(auth_client, session):
     add_wine(session, "Chile")
-    chile, peru = (
-        session.scalar(select(Country.id).where(Country.name == name)) for name in ("Chile", "Peru")
+    chile, romania = (
+        session.scalar(select(Country.id).where(Country.name == name))
+        for name in ("Chile", "Romania")
     )
     assert auth_client.delete(f"/countries/{chile}", headers=HTMX).status_code == 409
-    assert auth_client.delete(f"/countries/{peru}", headers=HTMX).status_code == 200
+    assert auth_client.delete(f"/countries/{romania}", headers=HTMX).status_code == 200
 
 
 def test_settings_links_to_countries(auth_client, session):
@@ -158,3 +169,30 @@ def test_0013_brings_existing_countries_into_line(app):
     conn.close()
     assert countries == ["United States"] * 2 + ["France"] * 2 + ["Narnia"] * 2
     assert "Narnia" in names and "narnia" not in names and "USA" not in names
+
+
+def test_0014_keeps_the_top_producers_and_countries_in_use(app):
+    cfg = alembic_config(app)
+    command.upgrade(cfg, "0012")
+    path = db_path(app.config["DATA_DIR"])
+    conn = sqlite3.connect(path)
+    conn.executemany(
+        "INSERT INTO wines (producer, wine_type, volume_ml, country) VALUES ('x', 'red', 750, ?)",
+        [("USA",), ("Georgia",), ("Narnia",)],
+    )
+    conn.commit()
+    conn.close()
+
+    command.upgrade(cfg, "0013")
+    assert ("Saudi Arabia",) in _rows(path, "SELECT name FROM countries")
+    command.upgrade(cfg, "head")
+    names = {name for (name,) in _rows(path, "SELECT name FROM countries")}
+    assert names == TOP_PRODUCERS | {"Georgia", "Narnia"}
+
+
+def _rows(path, sql):
+    conn = sqlite3.connect(path)
+    try:
+        return conn.execute(sql).fetchall()
+    finally:
+        conn.close()

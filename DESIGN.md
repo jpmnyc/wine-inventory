@@ -91,7 +91,8 @@ over Tailscale.
 ## Data Model
 
 ### `countries`
-The countries a wine can be from, loaded with the world's. The wine form only
+The countries a wine can be from, starting with the twelve biggest wine
+producers plus any already used. The wine form only
 offers these (typing "USA" finds United States); new ones are added under
 Settings → Countries, and renaming one renames it on its wines.
 - `id`, `name`

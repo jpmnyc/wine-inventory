@@ -41,7 +41,8 @@ class StorageUnit(_NamedEntity, Base):
 
 
 class Country(_NamedEntity, Base):
-    """The countries a wine can be from (migration 0013 loads the world's).
+    """The countries a wine can be from: the biggest wine producers to start
+    with (migrations 0013-0014), and any added under Settings → Countries.
 
     `Wine.country` holds the name as text, always one of these: the wine
     services resolve what's typed to an entry (wine/services/countries.py),
