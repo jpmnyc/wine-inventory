@@ -69,6 +69,16 @@ def test_finds_spelling_variants_of_the_same_vintage(session):
     )
 
 
+def test_different_bottle_sizes_are_not_duplicates(session):
+    a = wine(session, "Ridge", "Geyserville")
+    b = wine(session, "Ridge Vineyards", "Geyserville")
+    wine(session, "Ridge", "Geyserville", volume_ml=1500)  # the magnum
+    c = wine(session, "Ridge", None, volume_ml=375)  # only one half bottle it could be
+    d = wine(session, "Ridge", "Geyserville", volume_ml=375)
+    session.commit()
+    assert sorted(groups(session)) == [[a.id, b.id], [c.id, d.id]]
+
+
 def test_suggests_keeping_the_wine_with_the_most_history(session):
     a = wine(session, "Ridge", "Geyserville")
     b = wine(session, "Ridge Vineyards", "Geyserville")

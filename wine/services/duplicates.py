@@ -2,7 +2,9 @@
 
 Two kinds of suggestion:
 
-- **Wines**: same vintage (NV with NV), producer and wine name alike after
+- **Wines**: same vintage (NV with NV) and bottle size (a magnum isn't a
+  second entry of the 750 ml: size lives on the wine, not the lot, so merging
+  them would lose it), producer and wine name alike after
   `normalize` (or within a typo of each other). Merging moves every lot (with
   its location) and tasting onto the wine kept, fills that wine's blank
   details from the others, and deletes them. Groups someone has said are
@@ -128,9 +130,9 @@ def find_duplicate_wines(session: Session) -> list[DuplicateGroup]:
     """Groups of wines that look like one wine entered more than once."""
     wines = list(session.scalars(select(Wine).order_by(Wine.id)))
     dismissed = _dismissed(session)
-    by_vintage: dict[int | None, list[Wine]] = defaultdict(list)
+    same_kind: dict[tuple[int | None, int], list[Wine]] = defaultdict(list)
     for wine in wines:
-        by_vintage[wine.vintage].append(wine)
+        same_kind[wine.vintage, wine.volume_ml].append(wine)
 
     # Union-find over the "looks alike" pairs, so A~B and B~C make one group.
     parent = {w.id: w.id for w in wines}
@@ -141,7 +143,7 @@ def find_duplicate_wines(session: Session) -> list[DuplicateGroup]:
             i = parent[i]
         return i
 
-    for same_vintage in by_vintage.values():
+    for same_vintage in same_kind.values():
         keys = {w.id: (normalize(w.producer), normalize(w.wine_name)) for w in same_vintage}
         # Wines whose producer looks alike, per wine without a name.
         unnamed: dict[int, list[int]] = defaultdict(list)
