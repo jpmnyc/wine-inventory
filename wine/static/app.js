@@ -207,31 +207,70 @@ document.addEventListener("click", (event) => {
 // row "Add …" when what's typed is new. Typing anything stays allowed. Not the
 // browser's own datalist UI: Safari on iPhone and iPad only shows that as small
 // chips above the keyboard.
+//
+// data-combo-strict (the country): only the list's values. No "Add …" row;
+// an option's data-aliases ("usa|us") match too; leaving the field turns what's
+// typed into the list's spelling, or marks it invalid so the form won't send.
+// New values are added elsewhere (the attribute's value is that page).
 
 const foldText = (text) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().trim();
+// Strict lists also ignore dots and extra spaces ("U.S.A." is "usa"), as the server does.
+const strictKey = (text) => foldText(text).replaceAll(".", "").replace(/\s+/g, " ");
 const COMBO_MAX = 60;  // rows shown at once; typing narrows the rest
 
 const combo = { input: null, list: null, items: [], active: -1 };
 
 function comboOptions(input) {
   const source = document.getElementById(input.dataset.combo);
-  return source ? [...source.options].map((o) => o.value).filter(Boolean) : [];
+  if (!source) return [];
+  return [...source.options].filter((o) => o.value).map((o) => ({
+    value: o.value,
+    aliases: o.dataset.aliases ? o.dataset.aliases.split("|") : [],
+  }));
 }
 
-/** Options matching what's typed: starting with it first, then containing it. */
+/** Options matching what's typed: starting with it first, then containing it.
+ *  An alias counts only when it starts with what's typed ("us" → United States). */
 function comboMatches(input) {
-  const query = foldText(input.value);
+  const strict = "comboStrict" in input.dataset;
+  const key = strict ? strictKey : foldText;
+  const query = key(input.value);
   const all = comboOptions(input);
-  if (!query) return { items: all, exact: false };
+  if (!query) return { items: all.map((o) => o.value), exact: false };
   const starts = [], contains = [];
   let exact = false;
-  for (const value of all) {
-    const folded = foldText(value);
-    if (folded === query) exact = true;
-    if (folded.startsWith(query)) starts.push(value);
+  for (const { value, aliases } of all) {
+    const folded = key(value);
+    const aliasStarts = aliases.some((a) => a.startsWith(query));
+    if (folded === query || aliases.includes(query)) exact = true;
+    if (folded.startsWith(query) || aliasStarts) starts.push(value);
     else if (folded.includes(query)) contains.push(value);
   }
   return { items: [...starts, ...contains], exact };
+}
+
+/** A strict field's value as the list spells it, or null if it isn't on it. */
+function comboResolve(input) {
+  const query = strictKey(input.value);
+  const found = comboOptions(input).find(
+    ({ value, aliases }) => strictKey(value) === query || aliases.includes(query));
+  return found ? found.value : null;
+}
+
+const STRICT_INVALID = "Pick a country from the list. New ones are added under Settings → Countries.";
+
+function comboSettle(input) {
+  if (!input.value.trim()) {
+    input.setCustomValidity("");
+    return;
+  }
+  const value = comboResolve(input);
+  input.setCustomValidity(value === null ? STRICT_INVALID : "");
+  if (value !== null && value !== input.value) {
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }
 }
 
 function comboClose() {
@@ -247,8 +286,11 @@ function comboClose() {
 function comboRender(input) {
   const { items, exact } = comboMatches(input);
   const typed = input.value.trim();
+  const strict = "comboStrict" in input.dataset;
   combo.items = items.slice(0, COMBO_MAX).map((value) => ({ value, add: false }));
-  if (typed && !exact) combo.items.push({ value: typed, add: true });
+  if (typed && !exact && !strict) combo.items.push({ value: typed, add: true });
+  // Nothing matches on a strict list: say so (a note, not a choice).
+  if (strict && typed && !combo.items.length) combo.items.push({ value: typed, none: true });
   if (!combo.items.length) {
     comboClose();
     return;
@@ -281,12 +323,18 @@ function comboRender(input) {
     if (item.add) {
       li.className = "combo-add";
       li.textContent = `Add “${item.value}”`;
+    } else if (item.none) {
+      li.className = "combo-none";
+      li.removeAttribute("role");
+      li.textContent = `“${item.value}” isn't on the list. Add new ones under Settings → Countries.`;
     } else {
       li.textContent = item.value;
     }
     return li;
   }));
   input.setAttribute("aria-expanded", "true");
+  // Strict: the best match is ready for Enter.
+  if (strict && typed && !combo.items[0].none) comboHighlight(0);
 }
 
 function comboHighlight(index) {
@@ -303,7 +351,7 @@ function comboPick(index) {
   const input = combo.input;
   const item = combo.items[index];
   comboClose();
-  if (!input || !item) return;
+  if (!input || !item || item.none) return;
   input.value = item.value;
   // Page code listens for these (regions follow the country, wine names
   // follow the producer, the "you already have this" hint).
@@ -321,10 +369,12 @@ document.addEventListener("click", (event) => {
 });
 document.addEventListener("input", (event) => {
   const input = event.target.closest?.("input[data-combo]");
+  if (input && "comboStrict" in input.dataset) input.setCustomValidity("");
   if (input && event.isTrusted) comboRender(input);
 });
 document.addEventListener("focusout", (event) => {
   if (event.target === combo.input) comboClose();
+  if (event.target.matches?.("input[data-combo-strict]")) comboSettle(event.target);
 });
 // Choosing a row mustn't take the focus from the input (that would close the
 // list before the click lands).
@@ -332,6 +382,7 @@ document.addEventListener("pointerdown", (event) => {
   if (event.target.closest?.(".combo-list")) event.preventDefault();
 });
 document.addEventListener("click", (event) => {
+  if (event.target.closest?.(".combo-list .combo-none")) event.preventDefault();  // see below
   const li = event.target.closest?.(".combo-list [role=option]");
   if (!li) return;
   // The list sits inside the field's <label>: without this the label would

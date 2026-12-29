@@ -6,7 +6,7 @@ from wine.models.capture import Capture
 from wine.models.count import CountChange, CountRack, StockCount
 from wine.models.duplicate import NotDuplicate
 from wine.models.inventory import BottleLot, TastingEvent
-from wine.models.reference import StorageUnit, Varietal
+from wine.models.reference import Country, StorageUnit, Varietal
 from wine.models.settings import Setting
 from wine.models.wine import Wine, WineType, WineVarietal
 
@@ -16,6 +16,7 @@ __all__ = [
     "BottleLot",
     "Capture",
     "CountChange",
+    "Country",
     "CountRack",
     "NotDuplicate",
     "Setting",

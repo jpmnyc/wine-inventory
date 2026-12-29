@@ -680,6 +680,8 @@ button.phone-loc:hover, button.phone-loc:focus-visible { border-color: var(--acc
 .combo-list li:hover, .combo-list li.active { background: var(--accent-soft); }
 .combo-list .combo-add { color: var(--accent); border-top: 1px solid var(--line); }
 .combo-list .combo-add:first-child { border-top: 0; }
+.combo-list .combo-none { color: var(--muted); cursor: default; font-size: .9rem; }
+.combo-list .combo-none:hover { background: none; }
 @media (pointer: coarse) { .combo-list li { padding: .75rem .8rem; } }  /* tap targets */
 
 /* --- stats ------------------------------------------------------------------------ */

@@ -1,4 +1,4 @@
-"""User-managed reference lists: grape varietals and storage units (fridges/racks)."""
+"""User-managed reference lists: grape varietals, storage units (fridges/racks), countries."""
 
 from sqlalchemy import CheckConstraint, String
 from sqlalchemy.orm import Mapped, mapped_column, validates
@@ -37,4 +37,16 @@ class Varietal(_NamedEntity, Base):
 
 class StorageUnit(_NamedEntity, Base):
     __tablename__ = "storage_units"
+    __table_args__ = (CheckConstraint("length(trim(name)) > 0", name="name_not_blank"),)
+
+
+class Country(_NamedEntity, Base):
+    """The countries a wine can be from (migration 0013 loads the world's).
+
+    `Wine.country` holds the name as text, always one of these: the wine
+    services resolve what's typed to an entry (wine/services/countries.py),
+    and renaming an entry renames it on its wines.
+    """
+
+    __tablename__ = "countries"
     __table_args__ = (CheckConstraint("length(trim(name)) > 0", name="name_not_blank"),)

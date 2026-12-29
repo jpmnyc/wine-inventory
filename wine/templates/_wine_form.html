@@ -42,7 +42,7 @@
         </select>
         {% if errors.wine_type %}<small class="error" id="e-wine_type">{{ errors.wine_type }}</small>{% endif %}
       </label>
-      {% call field("country", "Country", values, errors) %} data-combo="dl-countries" autocomplete="off" required maxlength="100"{% endcall %}
+      {% call field("country", "Country", values, errors) %} data-combo="dl-countries" autocomplete="off" data-combo-strict="{{ url_for('pages.countries') }}" required maxlength="100"{% endcall %}
       {#- Regions belong to a country: disabled (so not sent) until one is entered. -#}
       {% call field("region", "Region", values, errors) %} data-combo="dl-regions" autocomplete="off" maxlength="100"
         {%- if not has_country %} disabled placeholder="Enter the country first"{% endif %}{% endcall %}

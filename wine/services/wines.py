@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 from wine.db import fold
 from wine.exceptions import ConflictError, NotFoundError
 from wine.models import BottleLot, TastingEvent, Varietal, Wine, WineVarietal
+from wine.services.countries import aliases_by_country, countries_for_picking, resolve_country
 from wine.services.drink_window import DEFAULT_SOON_YEARS, drink_status
 from wine.services.photos import delete_photo_file, photo_url
 from wine.services.search import equals_folded
@@ -67,10 +68,12 @@ def _build_blend(session: Session, items: Sequence[BlendItem]) -> list[WineVarie
     return blend
 
 
-def _apply(wine: Wine, fields: dict[str, Any]) -> None:
+def _apply(session: Session, wine: Wine, fields: dict[str, Any]) -> None:
     unknown = set(fields) - EDITABLE_FIELDS
     if unknown:
         raise ValidationError(sorted(unknown)[0], "is not an editable field")
+    if fields.get("country") is not None:  # None: the model's "is required"
+        fields = {**fields, "country": resolve_country(session, fields["country"])}
     for name, value in fields.items():
         setattr(wine, name, value)
 
@@ -87,7 +90,7 @@ def build_wine(
         if fields.get(name) is None:
             raise ValidationError(name, "is required")
     wine = Wine()
-    _apply(wine, fields)
+    _apply(session, wine, fields)
     wine.varietals = _build_blend(session, blend or [])
     session.add(wine)
     return wine
@@ -109,7 +112,7 @@ def update_wine(
 ) -> Wine:
     """Change only `fields` given; `blend=None` keeps the blend, [] clears it."""
     wine = _load(session, wine_id)
-    _apply(wine, fields)
+    _apply(session, wine, fields)
     if blend is not None:
         wine.varietals = _build_blend(session, blend)
     session.commit()
@@ -223,7 +226,8 @@ def form_suggestions(session: Session) -> dict[str, Any]:
 
     return {
         "producers": used(Wine.producer),
-        "countries": used(Wine.country),
+        "countries": countries_for_picking(session),
+        "country_aliases": aliases_by_country(),
         "regions_by_country": regions_by_country,
         "names_by_producer": names_by_producer,
         "sources": used(BottleLot.purchase_source),

@@ -1,15 +1,15 @@
-"""CRUD for the user-managed name lists: varietals and storage units."""
+"""CRUD for the user-managed name lists: varietals, storage units and countries."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from wine.exceptions import ConflictError, NotFoundError
-from wine.models import BottleLot, Capture, StorageUnit, Varietal, WineVarietal
+from wine.models import BottleLot, Capture, Country, StorageUnit, Varietal, Wine, WineVarietal
 from wine.models.reference import normalize_name
 from wine.services.search import contains
 
@@ -52,17 +52,39 @@ def _storage_usage(session: Session, ids: list[int]) -> dict[int, Usage]:
     }
 
 
+def _country_usage(session: Session, ids: list[int]) -> dict[int, Usage]:
+    # Wines hold the country's name, not its id (wine/models/reference.py).
+    rows = session.execute(
+        select(Country.id, func.count(Wine.id))
+        .join(Wine, Wine.country == Country.name)
+        .where(Country.id.in_(ids))
+        .group_by(Country.id)
+    )
+    counts = {cid: n for cid, n in rows}
+    return {i: {"wine_count": counts.get(i, 0)} for i in ids}
+
+
+def _rename_country_on_wines(session: Session, old: str, new: str) -> None:
+    session.execute(update(Wine).where(Wine.country == old).values(country=new))
+
+
 @dataclass(frozen=True)
 class NamedKind:
-    model: type[Varietal] | type[StorageUnit]
+    model: type[Varietal] | type[StorageUnit] | type[Country]
     label: str  # for messages: "varietal", "storage unit"
     usage: Callable[[Session, list[int]], dict[int, Usage]]
     in_use_key: str  # usage field that blocks deletion when > 0
     in_use_noun: str  # "wine", "lot"
+    # Called before a rename commits, with the old and new names, for things
+    # that hold the name itself rather than the id.
+    on_rename: Callable[[Session, str, str], None] | None = None
 
 
 VARIETALS = NamedKind(Varietal, "varietal", _varietal_usage, "wine_count", "wine")
 STORAGE_UNITS = NamedKind(StorageUnit, "storage unit", _storage_usage, "lot_count", "lot")
+COUNTRIES = NamedKind(
+    Country, "country", _country_usage, "wine_count", "wine", _rename_country_on_wines
+)
 
 
 def _with_usage(session: Session, kind: NamedKind, objs: list[Any]) -> list[dict[str, Any]]:
@@ -132,6 +154,8 @@ def rename_named(session: Session, kind: NamedKind, id_: int, name: str) -> dict
     obj = _get_or_404(session, kind, id_)
     name = normalize_name(name)
     _check_unique(session, kind, name, exclude_id=id_)
+    if kind.on_rename and name != obj.name:
+        kind.on_rename(session, obj.name, name)
     obj.name = name
     _commit_or_conflict(session, kind, name)
     return _with_usage(session, kind, [obj])[0]

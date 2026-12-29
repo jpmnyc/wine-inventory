@@ -1,4 +1,5 @@
-"""Storage units (`/storage`) and grapes (`/varietals`): add, rename, delete.
+"""Storage units (`/storage`), grapes (`/varietals`) and countries (`/countries`):
+add, rename, delete.
 
 The same page for both, like the API (wine/api/reference.py). Each shows what
 uses an entry; delete is disabled while anything does. Every action
@@ -37,6 +38,11 @@ PAGES = {
     "varietals": RefPage(
         svc.VARIETALS, "varietals", "Grapes", "grape",
         "Offered when you type a wine's grapes; new ones are added from the wine form too.",
+    ),
+    "countries": RefPage(
+        svc.COUNTRIES, "countries", "Countries", "country",
+        "A wine's country is picked from this list. Add one here if it's missing; "
+        "renaming one renames it on its wines.",
     ),
 }  # fmt: skip
 

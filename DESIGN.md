@@ -90,6 +90,12 @@ over Tailscale.
 
 ## Data Model
 
+### `countries`
+The countries a wine can be from, loaded with the world's. The wine form only
+offers these (typing "USA" finds United States); new ones are added under
+Settings → Countries, and renaming one renames it on its wines.
+- `id`, `name`
+
 ### `varietals`
 Predefined grape list (Merlot, Chardonnay, Cabernet Sauvignon, etc.), seeded
 with common grapes. User can add new ones via the UI.
@@ -102,7 +108,7 @@ The catalog entry for a specific wine + vintage (not a physical bottle count).
 - `wine_name` (cuvée/label name, optional)
 - `vintage` (year, nullable = non-vintage)
 - `wine_type` (red / white / rosé / sparkling / dessert / fortified)
-- `country` (required), `region` (optional; a region belongs to a country)
+- `country` (required; a name from `countries`), `region` (optional; a region belongs to a country)
 - `abv` (nullable)
 - `volume_ml` (default 750)
 - `drink_from_year`, `drink_to_year` (nullable)

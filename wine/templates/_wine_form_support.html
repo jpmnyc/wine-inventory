@@ -10,7 +10,8 @@
       ("dl-sources", suggestions.sources),
       ("dl-varietals", suggestions.varietals),
   ] %}
-  <datalist id="{{ id }}">{% for item in items %}<option value="{{ item }}">{% endfor %}</datalist>
+  <datalist id="{{ id }}">{% for item in items %}<option value="{{ item }}"
+    {%- if id == "dl-countries" and suggestions.country_aliases.get(item) %} data-aliases="{{ suggestions.country_aliases[item]|join('|') }}"{% endif %}>{% endfor %}</datalist>
   {% endfor %}
   {#- wine_form.js swaps the region suggestions as the country changes, and
       the wine names as the producer does. -#}
