@@ -31,7 +31,17 @@ def app(app):
     return app
 
 
-TABS = ["/", "/drink-soon", "/inbox", "/locations", "/wines/new", "/settings", "/capture", "/more"]
+TABS = [
+    "/",
+    "/drink-soon",
+    "/inbox",
+    "/locations",
+    "/wines/new",
+    "/settings",
+    "/capture",
+    "/more",
+    "/stats",
+]
 
 
 def text(resp):

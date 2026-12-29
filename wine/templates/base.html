@@ -32,6 +32,7 @@
           ("drink-soon", "pages.drink_soon", "Drink soon"),
           ("inbox", "pages.inbox", "Inbox"),
           ("locations", "pages.locations", "Locations"),
+          ("stats", "pages.stats", "Stats"),
           ("add", "pages.add_wine", "Add wine"),
       ] %}
       <a href="{{ url_for(endpoint) }}"{% if active == key %} aria-current="page"{% endif %}>
@@ -64,7 +65,7 @@
         ("inbox", "pages.inbox", "Inbox"),
         ("more", "pages.more", "More"),
     ] %}
-    <a href="{{ url_for(endpoint) }}"{% if active == key or (key == "more" and active in ("drink-soon", "locations", "add", "settings")) %} aria-current="page"{% endif %}>
+    <a href="{{ url_for(endpoint) }}"{% if active == key or (key == "more" and active in ("drink-soon", "locations", "stats", "add", "settings")) %} aria-current="page"{% endif %}>
       {{- label -}}
       {% if key == "inbox" and inbox_count %}<span class="badge">{{ inbox_count }}</span>{% endif -%}
     </a>

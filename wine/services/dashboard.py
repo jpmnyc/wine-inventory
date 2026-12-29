@@ -46,7 +46,7 @@ def _totals(session: Session) -> dict[str, int]:
     }
 
 
-def _by_type(session: Session) -> list[dict[str, Any]]:
+def by_type(session: Session) -> list[dict[str, Any]]:
     rows = session.execute(
         select(Wine.wine_type, func.sum(BottleLot.quantity), func.count(func.distinct(Wine.id)))
         .join(BottleLot, BottleLot.wine_id == Wine.id)
@@ -60,6 +60,19 @@ def _by_type(session: Session) -> list[dict[str, Any]]:
         for t in WineType
         if t in found
     ]
+
+
+def by_country(session: Session) -> list[dict[str, Any]]:
+    """Bottles in stock per country, most first (ties by name)."""
+    bottles = func.sum(BottleLot.quantity)
+    rows = session.execute(
+        select(Wine.country, bottles)
+        .join(BottleLot, BottleLot.wine_id == Wine.id)
+        .where(BottleLot.quantity > 0)
+        .group_by(Wine.country)
+        .order_by(bottles.desc(), Wine.country.collate("NOCASE"))
+    )
+    return [{"country": country, "bottles": n} for country, n in rows]
 
 
 def _by_storage_unit(session: Session) -> list[dict[str, Any]]:
@@ -126,7 +139,7 @@ def dashboard(
 ) -> dict[str, Any]:
     return {
         "totals": _totals(session),
-        "by_type": _by_type(session),
+        "by_type": by_type(session),
         "by_storage_unit": _by_storage_unit(session),
         "drink_soon": _alert(session, DrinkStatus.DRINK_SOON, today, soon_years),
         "past_window": _alert(session, DrinkStatus.PAST, today, soon_years),

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page stats-page">
+  <h1>Stats</h1>
+  {% if not bottles %}
+  <p class="muted">No bottles in stock yet.</p>
+  {% else %}
+  <p class="muted">{{ bottles }} bottle{{ "" if bottles == 1 else "s" }} in stock.</p>
+  <div class="pies">
+    {% for heading, slices in pies %}
+    <figure class="pie-card">
+      <figcaption><h2>{{ heading }}</h2></figcaption>
+      <svg class="pie" viewBox="-{{ radius + 2 }} -{{ radius + 2 }} {{ 2 * radius + 4 }} {{ 2 * radius + 4 }}"
+           role="img" aria-label="{{ heading }}: {% for s in slices %}{{ s.label }} {{ s.bottles }}{{ ', ' if not loop.last }}{% endfor %}">
+        {% for s in slices %}
+        {%- set title = s.label ~ ": " ~ s.bottles ~ " bottle" ~ ("" if s.bottles == 1 else "s") ~ " (" ~ s.percent ~ ")" %}
+        {% if s.href %}<a href="{{ s.href }}">{% endif %}
+          {%- if s.full %}
+          <circle r="{{ radius }}" style="fill: {{ s.color }}"><title>{{ title }}</title></circle>
+          {%- else %}
+          <path d="{{ s.path }}" style="fill: {{ s.color }}"><title>{{ title }}</title></path>
+          {%- endif %}
+        {% if s.href %}</a>{% endif %}
+        {% endfor %}
+      </svg>
+      <table class="pie-legend">
+        <tbody>
+          {% for s in slices %}
+          <tr>
+            <td><span class="swatch" style="background: {{ s.color }}"></span></td>
+            <th scope="row">
+              {% if s.href %}<a href="{{ s.href }}">{{ s.label }}</a>{% else %}{{ s.label }}{% endif %}
+              {% if s.note %}<div class="muted small">{{ s.note }}</div>{% endif %}
+            </th>
+            <td class="num">{{ s.bottles }}</td>
+            <td class="num muted">{{ s.percent }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </figure>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

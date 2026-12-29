@@ -32,6 +32,7 @@ from wine.pages import (  # noqa: E402, F401
     phone,
     reference,
     settings,
+    stats,
     wine,
     wine_form,
 )
