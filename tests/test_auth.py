@@ -15,6 +15,7 @@ EXPECTED_PUBLIC_ENDPOINTS = {
     "pages.login",
     "pages.login_submit",
     "pages.logout",
+    "pages.favicon",
 }
 
 

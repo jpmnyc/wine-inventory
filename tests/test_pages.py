@@ -66,7 +66,7 @@ def test_signed_out_page_redirects_to_login(client, path, location):
 
 
 def test_every_page_requires_login(app, client):
-    public = {"static", "pages.login", "pages.login_submit", "pages.logout"}
+    public = {"static", "pages.favicon", "pages.login", "pages.login_submit", "pages.logout"}
     pages = [
         r
         for r in app.url_map.iter_rules()
@@ -103,6 +103,13 @@ def test_static_files_and_manifest_are_public(client):
     manifest = resp.get_json()
     resp.close()
     assert manifest["display"] == "standalone" and manifest["start_url"] == "/"
+
+
+def test_favicon_ico_is_public(client):
+    resp = client.get("/favicon.ico")
+    assert resp.status_code == 200
+    assert resp.data[:4] == b"\x00\x00\x01\x00"  # ICO header
+    resp.close()
 
 
 @pytest.mark.parametrize(

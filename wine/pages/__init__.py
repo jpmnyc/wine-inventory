@@ -7,11 +7,11 @@ JavaScript only by the camera, upload, barcode and OCR flows.
 from functools import cache
 from pathlib import Path
 
-from flask import Blueprint, Flask, url_for
+from flask import Blueprint, Flask, send_from_directory, url_for
 from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 
-from wine.auth import is_authenticated
+from wine.auth import is_authenticated, public
 from wine.db import get_session
 from wine.models import Capture
 
@@ -51,6 +51,13 @@ def _static_version(filename: str) -> int:
 
 def static_url(filename: str) -> str:
     return url_for("static", filename=filename, v=_static_version(filename))
+
+
+@bp.get("/favicon.ico")
+@public
+def favicon():
+    """Browsers and link previewers ask for /favicon.ico whatever the page links."""
+    return send_from_directory(STATIC_DIR, "favicon.ico", max_age=7 * 24 * 3600)
 
 
 def init_app(app: Flask) -> None:
