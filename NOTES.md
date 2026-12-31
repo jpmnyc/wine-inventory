@@ -17,13 +17,13 @@ end of task 7.2.
 
 | | |
 |---|---|
-| Done | Tasks **0.1 – 8.3**, **9.1 – 9.3**, **10.1 – 10.9**, **11.1 – 11.3** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`, last on 2026-11-20 through 10.9 plus the lot-edit and date-input fixes, checked on an iPad and iPhone; 11.1 deployed 2026-11-22; 11.2 – 11.3 not deployed yet; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
+| Done | Tasks **0.1 – 8.3**, **9.1 – 9.3**, **10.1 – 10.9**, **11.1 – 11.3** (backend, JSON API, Docker image, Compose + Tailscale, deployed on the DS225+ at `https://wine.<tailnet>.ts.net`, last on 2026-11-20 through 10.9 plus the lot-edit and date-input fixes, checked on an iPad and iPhone; 11.1 deployed 2026-11-22; everything through 11.3 and the later fixes (countries list, migrations `0013` – `0014`, grape-cluster icon) deployed 2026-12-30; restore drill passed 2026-10-26). 4.2 was folded into 3.2. |
 | Household | Done 2026-11-22: the `wine` machine shared with a second Tailscale account; his Mac, iPad and iPhone all work (`DEPLOY.md` §11). |
-| Remaining | Deploy 11.2 – 11.3 (migration `0012`) and try the drop-downs and the follow-up flag on the iPad and iPhone. Device checks still open: Capture's barcode read on an iPhone (photo, bottles, location and Save, next bottle work; parked by the user 2026-11-22), Settings on phone and laptop. Off-site Hyper Backup (skipped for now, §9). |
-| Tests | 865 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
+| Remaining | Try the drop-downs and the follow-up flag on the iPad and iPhone. Device checks still open: Capture's barcode read on an iPhone (photo, bottles, location and Save, next bottle work; parked by the user 2026-11-22), Settings on phone and laptop. Off-site Hyper Backup (skipped for now, §9). |
+| Tests | 913 passing (`pytest`), warnings treated as errors; `ruff check` + `ruff format --check` clean. |
 | Repo | Private GitHub repo `jpmnyc/wine-inventory`, branch `main`. |
 | Tags | One annotated tag per task: `task-0.1` … `task-8.3` (no `task-4.2`; see 3.2). |
-| Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings → `0007` tasting date nullable → `0008` captures → `0009` stock counts → `0010` wine country required → `0011` not duplicates → `0012` wine follow-up flag. |
+| Migrations | `0001` baseline → `0002` varietals/storage units → `0003` wines/blends → `0004` lots/tastings → `0005` barcode cache → `0006` settings → `0007` tasting date nullable → `0008` captures → `0009` stock counts → `0010` wine country required → `0011` not duplicates → `0012` wine follow-up flag → `0013` countries → `0014` fewer countries. |
 
 ### Working agreements
 - Each task ends with: box checked in `TASKS.md` → one commit (`Task X.Y: …`)
